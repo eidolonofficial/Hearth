@@ -6,4 +6,4 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.spli
   echo "Nothing was installed."
   exit 1
 fi
-exec node "$(cd "$(dirname "$0")/.." && pwd)/scripts/welcome.mjs"
+cd "$(dirname "$0")/.." && exec node scripts/welcome.mjs
