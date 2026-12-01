@@ -9,8 +9,9 @@ Added
 
 - A Claude Code plugin, the first route in. `.claude-plugin/plugin.json` (`eidolon`) and
   `.claude-plugin/marketplace.json` (`hearth`) make this repository installable with
-  `/plugin install eidolon --marketplace eidolonofficial/Hearth`, or `/plugin marketplace add
-  eidolonofficial/Hearth` and `/plugin install eidolon@hearth`. The skills are `eidolon:eidolon` and
+  `/plugin marketplace add eidolonofficial/Hearth` and `/plugin install eidolon@hearth` inside
+  Claude Code, or `claude plugin install eidolon --marketplace eidolonofficial/Hearth` in a
+  terminal (Claude Code 2.1.292 or later). The skills are `eidolon:eidolon` and
   `eidolon:setup`. The plugin has no hooks key and the repository has no `hooks/hooks.json`.
   `tests/plugin.test.mjs` checks both manifests, that the plugin version equals `package.json`,
   that no hooks are declared, and that the `agents` list and `workflows` key match

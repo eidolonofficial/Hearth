@@ -13,18 +13,17 @@ two copies of each skill.
 
 ## 1. The plugin
 
-Use this if you already have Claude Code. Type it inside Claude Code:
-
-```
-/plugin install eidolon --marketplace eidolonofficial/Hearth
-```
-
-That one line needs Claude Code 2.1.275 or later. In two steps, which also works on
-older versions:
+Use this if you already have Claude Code. Type these two lines inside Claude Code, one at a time:
 
 ```
 /plugin marketplace add eidolonofficial/Hearth
 /plugin install eidolon@hearth
+```
+
+Or, in a terminal, one line does both (Claude Code 2.1.292 or later):
+
+```
+claude plugin install eidolon --marketplace eidolonofficial/Hearth
 ```
 
 Claude Code fetches the plugin from this repository and keeps a copy. It adds the two skills,

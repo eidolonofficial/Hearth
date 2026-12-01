@@ -17,8 +17,9 @@ Hearth has three routes, tried in this order, and Claude Code only.
 
 1. The plugin. `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` make this
    repository a Claude Code marketplace named `hearth` with one plugin, `eidolon`. A person
-   types `/plugin install eidolon --marketplace eidolonofficial/Hearth` inside Claude Code,
-   or `/plugin marketplace add eidolonofficial/Hearth` and then `/plugin install eidolon@hearth`.
+   types `/plugin marketplace add eidolonofficial/Hearth` and then `/plugin install eidolon@hearth`
+   inside Claude Code, or runs `claude plugin install eidolon --marketplace eidolonofficial/Hearth`
+   in a terminal (Claude Code 2.1.292 or later).
    The skills appear as `eidolon:eidolon` and `eidolon:setup`, and Eidolon's agents and workflow
   come with them when the bundled Eidolon has them (0.2 does).
 2. The zip, with two starters. The novice door is unchanged. The operator door is the Node

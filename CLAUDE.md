@@ -8,7 +8,8 @@ Hearth is the installer, not a second copy of the skills' design. It has three r
 in this order:
 
 1. The plugin: `.claude-plugin/` (`plugin.json` and `marketplace.json`), installed from inside
-   Claude Code with `/plugin install eidolon --marketplace eidolonofficial/Hearth`. It has
+   Claude Code with `/plugin marketplace add eidolonofficial/Hearth` and then
+   `/plugin install eidolon@hearth`. It has
    no hooks key, and the repository has no `hooks/hooks.json`: Claude Code loads a plugin's
    hooks for everyone who installs it, which would wire hooks without the opt-in.
 2. The zip, with two starters: the novice door (`welcome.ps1` on Windows,

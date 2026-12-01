@@ -37,7 +37,9 @@ If Hearth saved an older copy, it is in .claude/skills/.hearth-backups. Move it 
 For people who want one project, or who already use Claude Code's plugin menu
 There is a second door, "Operator Setup.command". It needs Node 22 or newer. You do
 not need it for the steps above. It puts the skills into one project and wires no hooks.
-Inside Claude Code you can instead type: /plugin install eidolon --marketplace eidolonofficial/Hearth
+Inside Claude Code you can instead type these two lines, one at a time:
+  /plugin marketplace add eidolonofficial/Hearth
+  /plugin install eidolon@hearth
 Use one way, not both.
 
 More: README.md in the folder above. Credits: CREDITS.md. License: LICENSE.

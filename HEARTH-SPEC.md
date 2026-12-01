@@ -129,8 +129,9 @@ Operator door:
 
 Plugin route:
 
-1. In Claude Code the person types `/plugin install eidolon --marketplace eidolonofficial/Hearth`,
-   or `/plugin marketplace add eidolonofficial/Hearth` and then `/plugin install eidolon@hearth`.
+1. In Claude Code the person types `/plugin marketplace add eidolonofficial/Hearth` and then
+   `/plugin install eidolon@hearth`, or runs `claude plugin install eidolon --marketplace
+   eidolonofficial/Hearth` in a terminal (Claude Code 2.1.292 or later).
 2. Claude Code copies the plugin and loads `skills/eidolon` and `skills/setup` as
    `eidolon:eidolon` and `eidolon:setup`, plus the agents and the workflow that `plugin.json`
    lists from `skills/eidolon/`. It loads no hooks. Hearth runs nothing and writes nothing into a project.
