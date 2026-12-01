@@ -24,11 +24,11 @@
 // block via stderr + exit 2.
 
 import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
-import {confinedPath} from './confined-path.mjs';
+import { join, resolve, posix } from "node:path";
+import {confinedPath, canonicalPath} from './confined-path.mjs';
 import {actorIdentity, actorPath, policyRoot, boundedRead} from "./operation.mjs";
 import { runHook, touchesHookSuite, emitVerdict, withoutMessage } from "./lib.mjs";
-import { tolerant } from "./shell-operation.mjs";
+import { tolerant, shellPathFacts } from "./shell-operation.mjs";
 
 const CODE = /\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|java|rb|php|c|cc|cpp|h|hpp|cs|kt|swift)$/i;
 
@@ -92,15 +92,18 @@ export function hasAnchor(seat) {
 
 // The Expediter is the CONTROLLER'S persona: the orchestrating session that defines
 // done-criteria, measures before dispatch, and holds sole authority over hooks and
-// loops. It is locked to the main session by design. A dispatched subagent that seats
-// or claims the Expediter has stepped outside its mandate (a worker conducting the
-// orchestra), so the guard hard-stops the action without changing another actor's seat.
-// True when the seated persona identifies as the Expediter under any plain spelling.
+// loops. It is locked to the main session by design. A dispatched worker whose own
+// seat is the Expediter has stepped outside its mandate (a worker conducting the
+// orchestra), so the guard hard-stops the action without changing any actor's seat.
+// A worker that only inherits the shared seat the controller holds is not that worker.
+// True when the seated persona identifies as the Expediter under any plain spelling, or when its title carries the
+// [CONTROLLER-ONLY] tag a controller persona declares itself with (references/personas/fable-conductor.md). Only the
+// bracketed tag counts: the bare word "controller" in a title is not a lock.
 export function isExpediterSeat(seat) {
   if (!seat) return false;
   const id = String(seat.persona || "").toLowerCase();
   const title = String(seat.title || "").toLowerCase();
-  return /^(the[-_ ])?expediter$/.test(id) || /\bexpediter\b/.test(title);
+  return /^(the[-_ ])?expediter$/.test(id) || /\bexpediter\b/.test(title) || title.includes("[controller-only]");
 }
 
 // a Write/Edit that targets the seat file itself is always allowed: it is how an
@@ -113,20 +116,118 @@ function isSeatRepair(toolName, toolInput) {
   return SEAT_PATH.test(tgt);
 }
 
+// The shell route to the same file: a command that writes, moves, deletes or links the shared seat file, changes the
+// .claude folder that holds it (making the folder excepted), or deletes or writes a glob directly under it. A PowerShell
+// call reaches the evaluators as Bash with a shell language. Windows drops a trailing dot or space from a name.
+// A plain read takes operands only: a flag can turn one into a write (git diff --output=FILE) or a run (rg --pre CMD).
+// An operand starts with a letter, a digit or one of ._/:@%+=,~ and holds no quote, backslash, brace, glob character,
+// $ or backtick, since the shell removes or expands those before the program reads its flags ("--output=x", \--x,
+// {--x,y}). A bare -- only ends the options, so it is allowed.
+const PLAIN_READ = /^\s*(?:cat|type|head|tail|grep|rg|jq|gc|Get-Content|Test-Path|Select-String|git\s+(?:diff|log|show|status|blame))(?:\s+(?:--(?=\s|$)|[A-Za-z0-9._\/:@%+=,~][^\s;&|<>`$()\n"'\\{}*?[\]]*))*\s*$/i;
+// A sweep of the whole tree reaches the seat file: git clean, any git stash but list and show (git add -A then a stash
+// takes an untracked file too), a hard, merge or keep reset (git add -A then reset --hard deletes it; git takes an
+// abbreviated long option, so --ha counts), a forced checkout or switch, and read-tree -u. git is found after a
+// separator, a path (/usr/bin/git, \git) or a quote ('git'), and clean and stash only as whole words (git add clean.sh
+// and git stash show stash@{0} are not sweeps). A git run through a shell function, an alias or a script is not seen.
+const GIT_SWEEP = /(?:^|[\s;&|(){}\/\\'"])git\b[^;&|\n]*?\s(?:clean(?![^\s;&|(){}<>,])|stash(?![^\s;&|(){}<>,])(?!\s+(?:list|show)\b)|reset\b[^;&|\n]*?\s--(?:h|ha|har|hard|me|mer|merg|merge|k|ke|kee|keep)(?![\w-])|(?:checkout|switch)\b[^;&|\n]*?\s(?:-[A-Za-z]*f[A-Za-z]*|--f[a-z]*|--di[\w-]*)(?![\w-])|read-tree\b[^;&|\n]*?\s-[A-Za-z]*u)/i;
+// A git pathspec is matched against the whole path, * crossing folders, and a magic one (:/, :(top)) names the top of
+// the tree whatever the folder the command runs in. So a git checkout, restore, rm, stash, reset or add whose
+// pathspec is magic, or is a glob that can match the seat file's path, reaches it, with or without --. A pathspec this
+// cannot read whole fails closed: a word with a quote inside it or at one end only, a backslash, $, a backtick, a
+// parenthesis (a PowerShell subexpression or a bash extglob), a % (PowerShell's --% passes %NAME% through to be
+// expanded), a PowerShell splat (@name), a brace expansion or a leading ~ (the shell would change it before git reads
+// it), and a list of pathspecs read from a file, in any spelling git accepts.
+const SEAT_REL = ".claude/active-persona.json";
+// * matches any run of characters (a git pathspec glob crosses folders) and ? one. This two-pointer walk stays linear in
+// the pattern; a regex built from a pattern of many stars backtracked for seconds on a path it could not match.
+export function globMatches(pattern, text) {
+  let p = 0, t = 0, star = -1, mark = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === "?" || pattern[p] === text[t])) { p++; t++; }
+    else if (p < pattern.length && pattern[p] === "*") { star = p++; mark = t; }
+    else if (star >= 0) { p = star + 1; t = ++mark; }
+    else return false;
+  }
+  while (pattern[p] === "*") p++;
+  return p === pattern.length;
+}
+function pathspecReachesSeat(command) {
+  for (const m of command.matchAll(/(?:^|[\s;&|(){}\/\\'"])git\b[^;&|\n]*?\s(?:checkout|restore|rm|stash|reset|add)\b([^;&|\n]*)/gi)) {
+    for (const token of m[1].trim().split(/\s+/)) {
+      const quoted = /^(['"]).*\1$/.test(token) && token.length > 1;
+      const spec = quoted ? token.slice(1, -1) : token;
+      // --pathspec-from-file and --pathspec-file-nul, quoted or abbreviated as git allows (--pat is enough)
+      if (/^--pat/.test(spec)) return true;
+      // Inside a word quoted whole, a parenthesis or @ is literal in both shells (a Next.js app/(group)/page.tsx). A % is
+      // not: after PowerShell's --%, anywhere after git, %NAME% expands even inside quotes.
+      if ((quoted ? /['"\\$`%]/ : /['"\\$`()%]/).test(spec) || (!quoted && /^@\w/.test(spec))) return true;
+      // a brace expands only with a comma or .. inside it (stash@{0} is a revision), and ~ only at the start of a word
+      // (HEAD~1 is a revision); includes() keeps this linear on a long word
+      if (spec.includes("{") && spec.includes("}") && (spec.includes(",") || spec.includes(".."))) return true;
+      if (spec.startsWith("~")) return true;
+      if (spec.startsWith(":")) return true;
+      // A word that starts with - cannot match the seat's path, which starts with . or a, even after --.
+      if (spec.startsWith("-") || !/[*?[]/.test(spec)) continue;
+      // git makes an absolute pathspec relative to the repository, which this does not know: such a glob fails closed.
+      if (/^(?:\/|[A-Za-z]:)/.test(spec)) return true;
+      // A bracket expression ([!x], [[:punct:]]) is read as *, which matches at least what it does; . and .. resolve
+      // as git resolves them; and the pattern is tried from the root and from inside .claude, the folders it can run in.
+      const open = spec.indexOf("["), close = spec.lastIndexOf("]");
+      const wide = open >= 0 && close > open ? spec.slice(0, open) + "*" + spec.slice(close + 1) : spec;
+      const glob = posix.normalize(wide).replace(/^(?:\.\.\/)+/, "").toLowerCase();
+      if (globMatches(glob, SEAT_REL) || globMatches(glob, SEAT_REL.slice(SEAT_REL.indexOf("/") + 1))) return true;
+    }
+  }
+  return false;
+}
+function shellChangesSeat(j, root) {
+  if (j.tool_name !== "Bash") return false;
+  const fold = (p) => (process.platform === "win32" ? p.toLowerCase().replace(/[. ]+$/, "") : p);
+  const command = String(j.tool_input?.command ?? "");
+  const seat = fold(canonicalPath(resolve(root, ".claude/active-persona.json"))), claude = fold(canonicalPath(resolve(root, ".claude")));
+  const top = fold(canonicalPath(resolve(root)));
+  const facts = tolerant((e) => shellPathFacts(command, e.cwd || root, root, e.shell_language, true))(j) || [];
+  // The seat itself, the .claude folder (making it excepted), a glob directly under it, and a delete of the project
+  // root (git checkout . and git restore . discard every change under it). Git pathspec globs are matched below.
+  if (facts.some((f) => f.op && (
+    (f.path && (fold(f.path) === seat || (fold(f.path) === claude && !/^(?:mkdir|md|new-item|ni)$/i.test(f.verb || "")) ||
+      (f.op === "delete" && fold(f.path) === top))) ||
+    (f.kind === "glob" && f.prefix && fold(f.prefix) === claude)))) return true;
+  // The shell drops quotes, and in bash a backslash or in PowerShell a backtick, before it runs a word, so g""it,
+  // 'stash', $'git' and active-pers''ona are checked as written and again with empty quote pairs and the quotes around
+  // a plain run (letters, digits, . / - _) removed. A quoted word holding anything else, such as '*' or
+  // 'app/(group)/page.tsx', keeps its quotes, so the pathspec check still knows it was quoted. This second reading
+  // only adds blocks. In PowerShell a backslash separates path parts (C:\Git\cmd\git.exe), so it is read as a slash.
+  const unquote = (s) => (j.shell_language === "powershell" ? s.replace(/\\/g, "/").replace(/`/g, "") : s.replace(/\\/g, ""))
+    .replace(/\$(?=['"])/g, "").replace(/(['"])([\w.\/-]*)\1/g, "$2");
+  const bare = withoutMessage(command); // a commit message may name these words
+  if ([bare, unquote(bare)].some((c) => GIT_SWEEP.test(c) || pathspecReachesSeat(c))) return true;
+  // shortcut: a lexical net for what the parser cannot place (a > glued to a word, input piped into Remove-Item, a .NET
+  // call, curl -o, a cd alias): a worker's command that names the seat file and is not one plain read. It also blocks a
+  // copy of the seat, a script that reads it and a message that names it; upgrade path is the parser in shell-operation.mjs
+  // In PowerShell a backslash separates path parts and escapes nothing (its escape is the backtick, refused above).
+  const read = j.shell_language === "powershell" ? command.replace(/\\/g, "/") : command;
+  return /active-persona/i.test(unquote(command)) && !PLAIN_READ.test(read);
+}
+
 // Decide what to do for a seated persona and a proposed action.
 //   null              -> allow (exit 0)
-//   { kind: "subagent-expediter" }              -> block: a subagent is seated as the Expediter (controller-only persona)
+//   { kind: "subagent-expediter" }              -> block: a worker's own seat is a controller-only persona (the Expediter, or a [CONTROLLER-ONLY] title)
 //   { kind: "no-anchor" }                       -> block: seat has teeth but no anchor
 //   { kind: "anti-behavior", behavior, hit }    -> block: action crosses a declared anti-behavior
-// The Expediter lock runs FIRST and unconditionally: it does not require declared
-// anti-behaviors (a bare expediter seat is still a violation in a subagent), and it is
-// deliberately checked BEFORE the seat-repair carve-out, so a subagent cannot use the
-// repair allowance to keep operating under the seat it is forbidden to hold.
+// The controller-only lock is about a worker holding the controller seat itself, so it
+// applies to a worker (ctx.isSubagent) whose OWN seat it is. ctx.ownSeat false says the
+// seat is the shared one the controller wrote, which a worker with no actor-scoped seat
+// falls back to: that worker is judged by the seat's declared lines below, as under any
+// other seat. A caller that passes only { isSubagent: true } gets the lock. When the lock
+// applies it runs FIRST: it does not require declared anti-behaviors (a bare expediter
+// seat is still a violation), and it is checked BEFORE the seat-repair carve-out, so a
+// worker cannot use the repair allowance to keep operating under a seat it may not hold.
 // After that, the guard acts only when a persona with teeth is seated. The anchor gate
 // runs before the detectors: an ungrounded persona does not get to act at all,
 // regardless of the specific action (no anchor, no seat).
 export function evaluateSeat(seat, toolName, toolInput, ctx = {}) {
-  if (ctx.isSubagent && isExpediterSeat(seat)) return { kind: "subagent-expediter" };
+  if (ctx.isSubagent && ctx.ownSeat !== false && isExpediterSeat(seat)) return { kind: "subagent-expediter" };
   const ab = (seat && seat.anti_behaviors) || {};
   if (!seat || Array.isArray(seat) || typeof seat !== 'object' ||
       !ab || Array.isArray(ab) || typeof ab !== 'object' ||
@@ -151,9 +252,10 @@ export function evaluateSeat(seat, toolName, toolInput, ctx = {}) {
 // hooks/guard-write.mjs) and the standalone entry share one behavior.
 export function evalPersonaConduct(j) {
   const cwd = policyRoot(j), identity = actorIdentity(j);
-  if(identity.worker && isSeatRepair(j.tool_name,j.tool_input||{}))return {kind:'block',label:'PERSONA CONDUCT GUARD',why:'A worker cannot edit or clear the shared controller seat. Return the repair to the controller; no state was changed.'};
+  if(identity.worker && (isSeatRepair(j.tool_name,j.tool_input||{}) || shellChangesSeat(j,cwd)))return {kind:'block',label:'PERSONA CONDUCT GUARD',why:'A worker cannot edit or clear the shared controller seat. Return the repair to the controller; no state was changed.'};
   const scoped = actorPath(j, 'persona.json');
-  const seatFile = existsSync(scoped) ? scoped : confinedPath(cwd,cwd,'.claude/active-persona.json');
+  const ownSeat = existsSync(scoped); // false: no seat of this actor's own, so the shared seat applies
+  const seatFile = ownSeat ? scoped : confinedPath(cwd,cwd,'.claude/active-persona.json');
   if (!existsSync(seatFile)) return null;
   let seat;
   try { seat = JSON.parse(boundedRead(seatFile, 65536).toString('utf8')); }
@@ -169,13 +271,13 @@ export function evalPersonaConduct(j) {
   // harness that omits the field never bricks normal work.
   const isSubagent = identity.worker;
 
-  const verdict = evaluateSeat(seat, name, ti, { isSubagent, event: j });
+  const verdict = evaluateSeat(seat, name, ti, { isSubagent, ownSeat, event: j });
   if (!verdict) return null;
 
   if (verdict.kind === 'invalid-state') return {kind:'block',label:'PERSONA CONDUCT GUARD',why:'Persona anti-behavior schema is invalid; operation blocked. No state was changed.'};
   if (verdict.kind === 'subagent-expediter') {
     return {kind:'block',label:'PERSONA CONDUCT GUARD',tag:'HARD STOP - controller state retained',why:
-      'A dispatched worker cannot act as the controller Expediter. The shared controller seat was retained unchanged. Use a separately scoped, grounded worker persona through the reviewed dispatch pipeline.'};
+      'A dispatched worker cannot act under a controller-only persona (the Expediter, or a title tagged [CONTROLLER-ONLY]) seated as its own. No seat was changed. Use a separately scoped, grounded worker persona through the reviewed dispatch pipeline.'};
   }
 
   if (verdict.kind === "no-anchor") {

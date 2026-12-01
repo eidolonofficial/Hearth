@@ -152,8 +152,7 @@ intent:                  # filled in by Interview Mode, when it was used
 ```
 
 The security policy lives in the Eidolon skill (its references/security-policy.md);
-Setup does not ship it. The training itself lives in Eidolon's
-references/security-awareness.md.
+Setup does not ship it.
 
 ## Keeping context across long sessions
 

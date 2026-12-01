@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-01)
 
-Written for the release that bundles Eidolon 0.2. The bundle is still Eidolon 0.1.3 (40bee9b)
-and Setup 0.1.0 (2733f2e); `skills/` and `vendor-lock.json` are not touched by this work.
+Hearth becomes a Claude Code plugin marketplace, and its bundle moves to Eidolon 0.2: a project
+install wires no hooks, and `--guards` and `--unwire` reach the bundled installer.
+
+Bundles
+
+- Eidolon at v0.2.0 (9f44eda): the guard pack becomes an opt-in example, Eidolon generates a
+  project's own safety rules, and the build pipeline gets an executor (`skills/eidolon/workflows/`)
+  and a roster of 17 agents (`skills/eidolon/agents/`), both named in the plugin manifest.
+- Setup at v0.2.0 (d1f7a31): the first-run flow matches a project install that wires no hooks,
+  and the install line is the two-line plugin route.
 
 Added
 
@@ -20,8 +28,9 @@ Added
   Eidolon installer as `wireHooks` and `unwire`, and only when the bundle's first `## vX.Y.Z`
   heading is 0.2.0 or later. With an older bundle they are refused before anything is planned, with
   a message that names the bundled version and says the flags arrive with Eidolon 0.2.
-  `tests/guard-flags.test.mjs` covers the version gate, the refusals, and the option mapping against a
-  stand-in for the 0.2 installer.
+  `tests/guard-flags.test.mjs` covers the version gate, the refusal for an older bundle, the option
+  mapping against a stand-in installer, and a real `--guards` then `--unwire` round trip through the
+  bundled installer, by `scripts/install.mjs` and by the picker.
 - The picker and the installer CLI print every note a plan result carries. A plan with nothing
   to change (an unwire that finds nothing wired) prints its notes and asks nothing.
 - `Operator Setup.cmd` and `macos/Operator Setup.command` pass their arguments on to the picker.
@@ -42,7 +51,7 @@ Changed
   the bundle at Eidolon 0.1.3 too: `prepareHearth` passes `wireHooks: false` unless `--guards` is
   given, so the bundled installer, which wired hooks on every project install before 0.2, wires
   none. `tests/merge-acceptance.test.mjs` checks that a project install writes no
-  `.claude/settings.json`. The stub `.claude/eidolon-manifest.yaml` still arrives only with 0.2.
+  `.claude/settings.json`, and that it writes the stub `.claude/eidolon-manifest.yaml`.
 - The installer CLI names an option it does not know (`Unknown option: --frobnicate`), as the
   picker does.
 - README, Uninstall: take wired hooks out first with `npx eidolon-hearth@latest . --unwire`, which
@@ -59,7 +68,6 @@ Changed
 
 Not done
 
-- Eidolon 0.2 is not bundled. `--guards` and `--unwire` are refused until it is.
 - No icon: the logo in `assets/` is not square.
 
 ## v0.1.2 (2026-10-14)

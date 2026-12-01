@@ -1,9 +1,90 @@
 # Changelog
 
+## v0.2.0 (2026-12-01)
+
+The guard pack becomes an opt-in example, Eidolon generates a project's own safety rules,
+and the build pipeline gets an executor and a runnable agent roster. The decision record is
+`docs/decisions/2026-12-01-v0.2-hooks-as-examples-and-swarm-executor.md`; it lists every rule
+that was removed or loosened and every rule kept on purpose.
+
+Changed: a project install (`scripts/install.mjs --project`) wires no hooks, adds no
+permission rules and never writes `effortLevel`, `maxEffortLevel` or
+`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`. `--guards` wires the example guard pack as before;
+`--unwire` takes that wiring out again with the same preview, digest and backup; `--dry-run`
+names the preview; an unknown option is refused by name; an installed skill identical to the
+bundle needs no `--replace`.
+
+Added:
+- `references/hook-generation.md` and `hooks/starter-guard.mjs`: setup offers a few rules in
+  plain words and writes the chosen ones as permission rules, hookify rules or a copy of the
+  starter guard (command text or, with `on: 'content'`, the new text of a file edit), each
+  fired once before it is reported.
+- `workflows/eidolon-pipeline.js`: the build executor, a Workflow script that runs parallel
+  build chains, one gate, the review lenses and at most two fix rounds; optional `seats` for
+  the gate, the fixer and the checker; a thrown agent error is kept, never fatal.
+- `agents/`: 17 runnable agent files generated from `references/personas/` by
+  `scripts/emit-agents.mjs` (with `--check`); new personas `security-red`, `security-blue`
+  and `verifier`; the lint holds every roster persona to a runnable header.
+- `references/glossary.md`, `references/templates/` (spec, wave plan, brief) and
+  `docs/decisions-index.md`.
+
+Rewritten: the reference documents for current Claude Code (checked against its
+documentation at 2.1.333): one delegation rule, parallel by default, the agent count stated
+before launch, human stops only at the edges, findings in one table, no fixed lease, no
+model-version premises. `references/current-platform-contract.md` carries a minimum version
+per claim.
+
+Fixed (each with a record in `docs/fixes/`):
+- the SubagentStop hook kept finished workers running without end; it also counts a JSON
+  report, bare or in one code fence, with text in its `evidence` field as evidence;
+- the drift guard counted every write in a git worktree as scaffold;
+- the update check compared two different version streams;
+- the controller-only lock stopped every worker of a main session seated as fable-conductor
+  or the Expediter. A `[CONTROLLER-ONLY]` title is a controller-only seat, and the lock now
+  stops a worker only when that seat is the worker's own: a worker that inherits the shared
+  seat answers to its declared anti-behaviors, and its change to the shared seat file blocks
+  whether it comes by Write, Edit or a shell command (a parsed write, a sweep of the whole tree such
+  as `git clean`, a git pathspec that can match the file or that the check cannot read whole, or any
+  command that names the file and is not a plain read without flags). For a worker under a shared Expediter
+  seat this loosens 0.1, which stopped it; the decision record's addendum lists it;
+- `--unwire` on an install wired before 0.2 now says that a deny rule of yours identical to a
+  pack rule goes too, and its note after a lost manifest no longer claims the rules were yours
+  before the pack; `--lock` with `--unwire` is refused, a missing project folder is named, a
+  nothing-wired `--unwire --yes` writes nothing and exits 0, and the digest and work-type
+  messages say more;
+- `scripts/verify-packet.mjs` wrote a packet for `--help` and for a missing spec;
+- on Windows `scripts/inspect-git-hooks.mjs --check` passed any post-commit file, though Git for
+  Windows runs a hook only when it starts with `#!` or ends in `.exe`; it now judges as Git does, and
+  its test runs on Windows instead of being skipped;
+- the executor's fix checker kept a run red on a note or a should-fix, and a lens whose text
+  said "authored" got the security effort;
+- the starter guard's force-push rule reads each simple command and the text inside quotes,
+  so it catches `&>` redirections, quoted separators and flags, `--mirror`, and a push behind a
+  wrapper, a keyword, a group or a PowerShell block, and no longer blocks a commit message that
+  mentions push;
+- a commit message span hid a command the shell runs from it (`git commit -m "$(git clean -fdx)"`,
+  or a `-m "` inside another string) from every guard that reads a command without its message;
+  the message is now found by one scan that reads quotes as bash and PowerShell do, it is dropped
+  only when it is one literal argument of a git commit, tag, merge, notes or stash, and a quote
+  inside the usual `$(cat <<'EOF' ... EOF)` message no longer ends the span early;
+- a fix-now finding that added behavior without a spec change, and an install line that gave
+  a terminal-only flag as a slash command.
+Also: the model-tier check advises instead of asking, and eight ordinary words left the
+sensitive-dispatch list.
+
+The README is rewritten for a first-time reader: what to install first and how to check it,
+how to open the project in a terminal, what Eidolon installs today against what this
+repository describes, where the installer lives and the full apply command, update and
+uninstall steps, and where the self-tests run.
+
+Gates: the hooks README check reads the installer's `--guards` plan and lists every test
+skip; selfcheck also checks the agent roster and dash-checks the root documents, every
+reference, the agents and the workflows; CI runs the gates on three systems.
+
 ## v0.1.3 (2026-10-14)
 
-Docs and tests: the last mentions of the second host's vendor are gone from the decision
-records and the test fixtures. No hook or script changed.
+Docs and tests: wording tidied in two decision records and two test fixtures. No hook or
+script changed.
 
 ## v0.1.2 (2026-10-14)
 
@@ -37,9 +118,8 @@ settings path asks; the installer emits `"onFailure": "block"` on every hook ent
 (Claude Code 2.1.295 or newer blocks when a hook file is missing; older hosts fail open,
 as hooks/README.md says).
 
-Docs: the second-host wording removed from the records and the changelog; the
-2026-10-13 decision record notes the branch removal of 2026-10-14; hooks/README.md
-"Known gaps" rewritten to what remains.
+Docs: records and changelog tidied; hooks/README.md "Known gaps" rewritten to what
+remains.
 
 ## v0.1.0 (2026-10-13)
 

@@ -28,10 +28,6 @@ export function isGitCommit(cmd) {
   return gitOperations(String(cmd)).some(op => op.subcommand === 'commit');
 }
 
-// A quoted message flag span: -m / --message in any of their spellings,
-// including combined short flags (-am 'msg') and the = form (--message="msg").
-const MESSAGE_FLAG = /(?:^|\s)(?:--message=?|-[a-zA-Z]*m)\s*(['"])([^]*?)\1/g;
-
 // The full commit message of a commit command: every -m/--message part (git
 // joins them as paragraphs), or the -F/--file body, or the whole command when
 // the message arrives some other way (heredoc, editor). Scanning the whole
@@ -49,12 +45,119 @@ export function commitMessageOf(cmd, cwd) {
   return messages.join('\n\n');
 }
 
-// The command with its message spans (and the heredoc body of a commit) removed, so text inside
-// -m '...' is never mistaken for a flag, a file operand or a verb of the command itself.
-// A heredoc fed to git commit (git commit -F - <<'EOF' ... EOF) is a message too; only its opening line stays.
-const COMMIT_HEREDOC = /(git\b[^\n]*\bcommit\b[^\n]*<<-?[ \t]*(['"]?)(\w+)\2[^\n]*)\n[^]*?\n[ \t]*\3[ \t]*(?=\n|$)/g;
+// The command with the message text of its git commits removed, so a net never mistakes a message for a flag, a file
+// operand or a verb: the quoted argument of -m or --message (-am 'x', --message="x") in a git commit, tag, merge, notes
+// or stash command, the usual -m "$(cat <<'EOF' ... EOF)" form, and the body of a heredoc with a quoted delimiter fed
+// to git commit (git commit -F - <<'EOF' ... EOF; its opening line stays).
+// A span goes only when the shell reads it as one literal argument, so the scan below walks the command once and reads
+// quotes as bash and PowerShell both read them. It drops a single-quoted message, a double-quoted one with no $,
+// backslash or backtick, and the two heredoc forms, whose body ends at the first line that is exactly the delimiter,
+// as in the shell. At the first construct the two shells could read differently, or that can run a command (a
+// backslash, a backtick, $( ${ $' $", a comment, %, a here-string, any other heredoc, or a quote left open), it stops
+// and keeps the rest as written: a -m inside another string, or after a comment, is never read as a message.
+const MESSAGE_OPEN = /(?:--message=?|-[a-zA-Z]*m)[ \t]*(['"])/y;
+const WORD_GIT = /(?:\S*\/)?git(?:\.exe)?(?=[\s;&|(){}]|$)/y;
+// git's subcommand is the first word after git that is not a global option or an option's value (git -C commit
+// checkout is a checkout in a folder named commit)
+const GIT_OPTION_WITH_VALUE = /(?:-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env|--attr-source)(?=[\s;&|(){}]|$)/y;
+// git's global options that take no separate value; any other option word (an unknown one, or one spelled with quotes
+// such as -'C', which the shell reads as -C) leaves the subcommand unknown, and no message is dropped
+const GIT_FLAG = /(?:-[pPvh]|--(?:version|help|paginate|no-pager|no-replace-objects|no-lazy-fetch|no-optional-locks|no-advice|bare|literal-pathspecs|glob-pathspecs|noglob-pathspecs|icase-pathspecs|html-path|man-path|info-path|exec-path)|--(?:git-dir|work-tree|namespace|super-prefix|config-env|attr-source|exec-path|list-cmds)=[\w./:=+,-]*)(?=[\s;&|(){}]|$)/y;
+// Every word up to the subcommand is read only when it is plain: a > or < inside it is a redirection to the shell
+// (--git-dir=x> commit checkout runs checkout), and a quote, $, % or # changes it, so such a word ends the search.
+const WORD = /[^\s;&|(){}]*/y;
+const PLAIN_WORD = /^[\w./:=+,-]+$/;
+const WORD_SUB = /(?:commit|tag|merge|notes|stash)(?=[\s;&|(){}]|$)/y;
+// the delimiter word must end at its closing quote: <<'EOF'x has the delimiter EOFx
+const QUOTED_HEREDOC = /<<(-?)[ \t]*(['"])(\w+)\2(?=[\s;&|()<>]|$)/y;
+const WRAPPER = /"\$\(\s*cat[ \t]*<<(-?)[ \t]*(['"])(\w+)\2[ \t]*\n/y;
+// The index of the end of the first line at or after `from` that is exactly the delimiter (tabs dropped first for
+// <<-), as the shell ends a heredoc body; -1 when no line ends it.
+function heredocEnd(s, from, tag, dash) {
+  for (let at = from; at <= s.length; ) {
+    let eol = s.indexOf("\n", at);
+    if (eol < 0) eol = s.length;
+    const line = s.slice(at, eol);
+    if ((dash ? line.replace(/^\t+/, "") : line) === tag) return eol;
+    at = eol + 1;
+  }
+  return -1;
+}
+// "$(cat <<'EOF' with nothing after the delimiter on its line, the body, the first delimiter line, then )": the index
+// past the closing quote, or -1.
+function wrapperEnd(s, open) {
+  WRAPPER.lastIndex = open;
+  const m = WRAPPER.exec(s);
+  if (!m) return -1;
+  const end = heredocEnd(s, WRAPPER.lastIndex, m[3], m[1] === "-");
+  if (end < 0) return -1;
+  const close = /[ \t\n]*\)"/y;
+  close.lastIndex = end;
+  return close.test(s) ? close.lastIndex : -1;
+}
 export function withoutMessage(cmd) {
-  return String(cmd).replace(MESSAGE_FLAG, " ").replace(COMMIT_HEREDOC, "$1");
+  const s = String(cmd);
+  // PowerShell reads the typographic quotes U+2018 to U+201E as quotes and bash does not, so a command holding one
+  // keeps its messages.
+  if (/[\u2018-\u201E]/.test(s)) return s;
+  let out = "", i = 0, sawGit = false, expectSub = false, skipValue = false, gitMessage = false, gitCommit = false, pending = null;
+  const keepRest = () => out + s.slice(i);
+  while (i < s.length) {
+    const c = s[i], next = s[i + 1] ?? "";
+    if (c === "\n" && pending) {
+      const end = heredocEnd(s, i + 1, pending.tag, pending.dash);
+      if (end < 0) return keepRest();
+      out += "\n"; i = end; pending = null; continue;
+    }
+    if (/[;&|\n(){}]/.test(c)) { out += c; i++; sawGit = expectSub = skipValue = gitMessage = gitCommit = false; continue; }
+    if ((i === 0 || /[\s;&|(){}]/.test(s[i - 1])) && !/\s/.test(c)) {
+      WORD_GIT.lastIndex = i;
+      if (!sawGit && WORD_GIT.test(s)) sawGit = expectSub = true;
+      else if (expectSub) {
+        WORD.lastIndex = i;
+        if (!PLAIN_WORD.test(WORD.exec(s)[0])) expectSub = false;
+        else if (skipValue) skipValue = false;
+        else if (c === "-") {
+          GIT_OPTION_WITH_VALUE.lastIndex = GIT_FLAG.lastIndex = i;
+          skipValue = GIT_OPTION_WITH_VALUE.test(s);
+          if (!skipValue && !GIT_FLAG.test(s)) expectSub = false;
+        }
+        else {
+          expectSub = false;
+          WORD_SUB.lastIndex = i;
+          const w = WORD_SUB.exec(s);
+          if (w) { gitMessage = true; gitCommit = w[0] === "commit"; }
+        }
+      }
+      MESSAGE_OPEN.lastIndex = i;
+      const m = c === "-" && gitMessage && MESSAGE_OPEN.exec(s);
+      if (m) {
+        const open = MESSAGE_OPEN.lastIndex - 1, quote = m[1];
+        const wrapped = quote === '"' ? wrapperEnd(s, open) : -1;
+        if (wrapped > 0) { out += " "; i = wrapped; continue; }
+        const close = s.indexOf(quote, open + 1);
+        if (close < 0 || (quote === '"' && /[\\$`]/.test(s.slice(open + 1, close)))) return keepRest();
+        out += " "; i = close + 1; continue;
+      }
+    }
+    if (c === "'" || c === '"') {
+      const close = s.indexOf(c, i + 1);
+      if (close < 0 || (c === '"' && /[\\`]|\$[({'"]/.test(s.slice(i + 1, close)))) return keepRest();
+      out += s.slice(i, close + 1); i = close + 1; continue;
+    }
+    if (c === "<" && next === "<") {
+      if (s[i + 2] === "<") { out += "<<<"; i += 3; continue; }
+      QUOTED_HEREDOC.lastIndex = i;
+      const h = QUOTED_HEREDOC.exec(s);
+      // only one heredoc on the line, quoted, fed to git commit: the shell reads every body in turn
+      if (!h || pending || !gitCommit) return keepRest();
+      pending = { tag: h[3], dash: h[1] === "-" };
+      out += h[0]; i = QUOTED_HEREDOC.lastIndex; continue;
+    }
+    if (c === "\\" || c === "`" || c === "#" || c === "%" || (c === "$" && /[({'"]/.test(next)) || (c === "@" && /['"]/.test(next))) return keepRest();
+    out += c; i++;
+  }
+  return out;
 }
 
 // True when the command references the governance hook suite: the hooks dir as
@@ -91,8 +194,8 @@ export function runHook(fn, {enforcement = true} = {}) {
 }
 
 // Hard block: the reason goes to stderr, exit 2. Claude sees it and retries.
-// The tag is the bracketed disposition; persona-conduct's Expediter lock uses
-// "HARD STOP - seat cleared", everything else the default.
+// The tag is the bracketed disposition; persona-conduct's controller-only lock uses
+// "HARD STOP - controller state retained", everything else the default.
 export function block(label, why, tag = "BLOCKED - fix and retry") {
   process.stderr.write(label + " [" + tag + "]: " + why + "\n");
   process.exit(2);

@@ -233,7 +233,8 @@ Hearth's tests and sentences describe what the bundled installer does, so a re-s
 changed line in Hearth. Review these at every re-sync, and change a test and its sentence together. Line numbers are
 approximate; if a file has moved, search it for `hook`, `settings.json` and `restart`.
 
-When Eidolon 0.2 is bundled (a project install wires no hooks; `--guards` and `--unwire` exist), flip these:
+When Eidolon 0.2 is bundled (a project install wires no hooks; `--guards` and `--unwire` exist), flip these (done in
+Hearth v0.2.0; kept as the pattern for the next change of defaults):
 - `tests/merge-acceptance.test.mjs`, near line 56: it already checks that a plain project install does not create
   `.claude/settings.json` (`prepareHearth` passes `wireHooks: false` unless `--guards`, whatever the bundle); add a check
   that it wrote the stub `.claude/eidolon-manifest.yaml`, which 0.1.3 does not write. Line 54 (`restart Claude Code`) and

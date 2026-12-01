@@ -1,11 +1,31 @@
 {
   "name": "eidolon",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Setup and Eidolon, two skills for Claude Code, with the agents and the workflow that Eidolon ships. Setup asks a few short questions at the start of a session and keeps notes for you. Eidolon reads a project and writes the files Claude Code needs to work well in it. The plugin adds no hooks and changes no settings.",
   "author": {
     "name": "eidolonofficial"
   },
   "homepage": "https://eidolonofficial.github.io/",
   "repository": "https://github.com/eidolonofficial/Hearth",
-  "license": "MIT"
+  "license": "MIT",
+  "agents": [
+    "./skills/eidolon/agents/backend-data-engineer.md",
+    "./skills/eidolon/agents/devops-release-engineer.md",
+    "./skills/eidolon/agents/devx-engineer.md",
+    "./skills/eidolon/agents/documentation-architect.md",
+    "./skills/eidolon/agents/frontend-engineer.md",
+    "./skills/eidolon/agents/fullstack-engineer.md",
+    "./skills/eidolon/agents/information-architect.md",
+    "./skills/eidolon/agents/qa-test-lead.md",
+    "./skills/eidolon/agents/security-blue.md",
+    "./skills/eidolon/agents/security-red.md",
+    "./skills/eidolon/agents/skill-author.md",
+    "./skills/eidolon/agents/skill-scout.md",
+    "./skills/eidolon/agents/sprint-architect.md",
+    "./skills/eidolon/agents/tech-lead-architect.md",
+    "./skills/eidolon/agents/trust-safety-architect.md",
+    "./skills/eidolon/agents/ux-interaction-designer.md",
+    "./skills/eidolon/agents/verifier.md"
+  ],
+  "workflows": "./skills/eidolon/workflows/"
 }

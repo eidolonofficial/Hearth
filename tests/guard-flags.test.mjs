@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertGuardFlags, bundledEidolonVersion, guardFlagsSupported, showPlan } from '../scripts/install.mjs';
@@ -13,9 +13,8 @@ import { assertGuardFlags, bundledEidolonVersion, guardFlagsSupported, showPlan 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = t => { const p = realpathSync(mkdtempSync(join(tmpdir(), 'hearth-guards-'))); t.after(() => rmSync(p, { recursive: true, force: true })); return p; };
 const node = (args, options = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60000, ...options, env: { ...process.env, EIDOLON_UPDATE_CHECK: '0', ...options.env } });
-const REFUSAL = /arrive with Eidolon 0\.2\. Nothing was planned and nothing was written/;
-// When Eidolon 0.2 is bundled the two tests that call this fail on purpose: flip them as docs/RELEASING.md says.
-const oldBundle = () => assert.equal(guardFlagsSupported(), false, 'The bundled Eidolon is now ' + bundledEidolonVersion() + ', which supports --guards and --unwire: flip the refusal tests (docs/RELEASING.md)');
+const rel = (root, path) => relative(root, path).replaceAll('\\', '/');
+const hooksIn = project => Object.keys(JSON.parse(readFileSync(join(project, '.claude/settings.json'), 'utf8')).hooks ?? {});
 
 test('the version gate: 0.2.0 or later supports the flags, 0.1.3 does not, a missing or odd heading does not', () => {
   const gate = changelog => guardFlagsSupported(bundledEidolonVersion(changelog));
@@ -37,34 +36,46 @@ test('assertGuardFlags refuses either flag on an old bundle, names the version, 
   assert.doesNotThrow(() => assertGuardFlags({ project: 'x', replace: true }, '0.1.3'));
   assert.doesNotThrow(() => assertGuardFlags({ wireHooks: true, unwire: true }, '0.2.0'));
 });
-test('install.mjs refuses --guards and --unwire with the bundle as it is: names the version, exits non-zero, writes nothing', t => {
-  oldBundle();
-  for (const flag of ['--guards', '--unwire']) {
-    const project = tmp(t);
-    for (const more of [[], ['--yes', '--expect-plan', 'a'.repeat(64)]]) {
-      const r = node([join(root, 'scripts/install.mjs'), '--project', project, flag, ...more]);
-      assert.notEqual(r.status, 0, flag + ': ' + r.stdout);
-      assert.match(r.stderr, new RegExp('^HEARTH INSTALL: ' + flag + ' cannot be used yet: this Hearth bundles Eidolon ' + bundledEidolonVersion().replaceAll('.', '\\.')));
-      assert.match(r.stderr, REFUSAL);
-      assert.equal(r.stdout, '');
-      assert.deepEqual(readdirSync(project), [], flag + ' wrote into the project');
-    }
-  }
+// With Eidolon 0.2 bundled the flags reach the real installer (docs/RELEASING.md, "When the bundled Eidolon changes its
+// defaults"): --guards wires the example pack into the settings and the policy manifest, --unwire takes it out again,
+// and the notes print.
+test('install.mjs with the bundled installer: --guards previews and wires the pack, --unwire previews, notes and takes it out', t => {
+  assert.equal(guardFlagsSupported(), true, 'the bundled Eidolon is ' + bundledEidolonVersion());
+  const project = tmp(t);
+  const run = (...args) => node([join(root, 'scripts/install.mjs'), '--project', project, ...args]);
+  let r = run('--guards');
+  assert.equal(r.status, 0, r.stderr);
+  let plan = JSON.parse(r.stdout);
+  assert.equal(plan.dryRun, true);
+  for (const path of ['.claude/settings.json', '.eidolon/policy-manifest.json', '.claude/eidolon-manifest.yaml']) assert.ok(plan.paths.map(p => rel(project, p)).includes(path), path);
+  assert.deepEqual(readdirSync(project), [], 'a preview writes nothing');
+  r = run('--guards', '--yes', '--expect-plan', plan.planDigest);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(hooksIn(project).length > 0, 'the example pack is wired');
+  r = run('--unwire');
+  assert.equal(r.status, 0, r.stderr);
+  plan = JSON.parse(r.stdout);
+  assert.ok(plan.notes.length > 0, 'the unwire preview carries its notes');
+  assert.match(r.stderr, /^NOTE: /m, 'and prints them beside the JSON');
+  assert.ok(hooksIn(project).length > 0, 'a preview changes nothing');
+  r = run('--unwire', '--yes', '--expect-plan', plan.planDigest);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(hooksIn(project), [], 'the pack is out of the settings');
+  assert.deepEqual(JSON.parse(readFileSync(join(project, '.eidolon/policy-manifest.json'), 'utf8')).configurations, [], 'and out of the policy manifest');
+  assert.ok(existsSync(join(project, '.claude/eidolon-manifest.yaml')) && existsSync(join(project, '.claude/skills/eidolon/SKILL.md')), 'the skills and the manifest stub stay');
 });
-test('welcome.mjs refuses --guards and --unwire with the bundle as it is, before any question, and writes nothing', t => {
-  oldBundle();
-  for (const flag of ['--guards', '--unwire']) {
-    const home = tmp(t), project = tmp(t);
-    for (const args of [['--home', home, '--yes', flag], [project, flag, '--yes'], [project, flag]]) {
-      const r = node([join(root, 'scripts/welcome.mjs'), ...args]);
-      assert.equal(r.status, 1, args.join(' ') + ': ' + r.stdout + r.stderr);
-      assert.match(r.stderr, new RegExp(flag + ' cannot be used yet: this Hearth bundles Eidolon ' + bundledEidolonVersion().replaceAll('.', '\\.')));
-      assert.match(r.stderr, REFUSAL);
-      assert.doesNotMatch(r.stdout, /Proposed locations|Project folder/);
-    }
-    assert.deepEqual(readdirSync(home), []);
-    assert.deepEqual(readdirSync(project), []);
-  }
+test('welcome.mjs with the bundled installer: --guards wires the pack, --unwire takes it out and prints its notes', t => {
+  const project = tmp(t);
+  let r = node([join(root, 'scripts/welcome.mjs'), project, '--yes', '--guards']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /example guard pack is wired/);
+  assert.ok(hooksIn(project).length > 0);
+  r = node([join(root, 'scripts/welcome.mjs'), project, '--yes', '--unwire']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /NOTE: /);
+  assert.match(r.stdout, /example guard pack is out; the skills and the two blocks stay/);
+  assert.deepEqual(hooksIn(project), []);
+  assert.ok(existsSync(join(project, '.claude/skills/eidolon/SKILL.md')));
 });
 test('welcome.mjs refuses an option it does not know, names it, and installs nothing', t => {
   const home = tmp(t);

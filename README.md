@@ -114,7 +114,7 @@ change to `.claude/settings.json`:
 
 - `.claude/skills/eidolon` and `.claude/skills/setup`
 - marked sections in `CLAUDE.md` and `.gitignore`, between `eidolon:begin` and `eidolon:end` lines
-- a stub `.claude/eidolon-manifest.yaml`, from the release that bundles Eidolon 0.2
+- a stub `.claude/eidolon-manifest.yaml`
 
 Restart Claude Code in the project to pick up the skills. A skill that is already installed
 and identical to the bundled one is left as it is and needs no `replace`.

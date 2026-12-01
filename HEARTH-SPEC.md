@@ -6,7 +6,7 @@ Status: shipped as described, 2026-10-13. Section numbers are kept from the firs
 spec so older references still resolve. Sections 8 to 11 and 14 were removed in the
 2026-10-13 re-cut, and section 16 went with them. Updated 2026-12-01 for the plugin
 route and for a project install that wires no hooks (`docs/decisions/2026-12-01-plugin-first-no-default-hooks.md`);
-it describes the release that bundles Eidolon 0.2.
+it describes Hearth v0.2.0, which bundles Eidolon 0.2.0.
 
 ---
 
