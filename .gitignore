@@ -16,3 +16,6 @@ verify-packet/
 # Disposable bundle inputs and local test evidence.
 /.ci-source/
 /.ci-evidence/
+
+# Release zips built by scripts/build-zip.mjs.
+/dist/
