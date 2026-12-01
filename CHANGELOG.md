@@ -38,8 +38,15 @@ Changed
   writes the skill, a `CLAUDE.md` block, a `.gitignore` block and a stub manifest, and wires no
   hooks. `--guards` adds the example guard pack and `--unwire` takes it out. This covers the
   README, both READ ME FIRST files, HEARTH-SPEC.md, CLAUDE.md, the help line of
-  `scripts/install.mjs`, the picker, and the `package.json` description. With the bundle at
-  Eidolon 0.1.3 these sentences run ahead of the bundle: its project install still wires hooks.
+  `scripts/install.mjs`, the picker, and the `package.json` description. On hooks they hold with
+  the bundle at Eidolon 0.1.3 too: `prepareHearth` passes `wireHooks: false` unless `--guards` is
+  given, so the bundled installer, which wired hooks on every project install before 0.2, wires
+  none. `tests/merge-acceptance.test.mjs` checks that a project install writes no
+  `.claude/settings.json`. The stub `.claude/eidolon-manifest.yaml` still arrives only with 0.2.
+- The installer CLI names an option it does not know (`Unknown option: --frobnicate`), as the
+  picker does.
+- README, Uninstall: take wired hooks out first with `npx eidolon-hearth@latest . --unwire`, which
+  also removes the hooks an earlier Hearth wired; say which settings keys 0.1.x set and stay.
 - README: the routes in order (plugin, zip, npm and git), how to update and how to uninstall, and a
   "Check it" that does not send a zip user to tests the zip does not carry.
 - HEARTH-SPEC.md "What ships" lists what the zip holds, `.claude-plugin/`, `package.json`,
@@ -52,8 +59,7 @@ Changed
 
 Not done
 
-- Eidolon 0.2 is not bundled. `--guards` and `--unwire` are refused until it is, and
-  `tests/merge-acceptance.test.mjs` still expects `.claude/settings.json` after a project install.
+- Eidolon 0.2 is not bundled. `--guards` and `--unwire` are refused until it is.
 - No icon: the logo in `assets/` is not square.
 
 ## v0.1.2 (2026-10-14)

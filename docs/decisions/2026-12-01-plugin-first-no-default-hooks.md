@@ -81,3 +81,13 @@ The plugin carries no hooks. `plugin.json` has no `hooks` key and the repository
   The manifest is updated at each re-sync.
 - The macOS operator starter runs from the Hearth folder, so a project must be given as a full path.
 - `skills/` and `vendor-lock.json` are still regenerated from pinned commits and never edited here.
+
+## Addendum: no hooks with the 0.1.3 bundle either
+
+Added later on 2026-12-01. `prepareHearth` in `scripts/install.mjs` now passes `wireHooks: false`
+to the bundled installer unless `--guards` is given, instead of leaving the choice to that
+installer's default. The bundled Eidolon 0.1.3 wired hooks on every project install by default, so
+until this change a project install through Hearth still wired them. It now wires none with the
+0.1.3 bundle as well, and the sentences above that say a project install still wires hooks describe
+the state before this change. `tests/merge-acceptance.test.mjs` checks that a project install writes
+no `.claude/settings.json`. The stub `.claude/eidolon-manifest.yaml` still arrives only with 0.2.

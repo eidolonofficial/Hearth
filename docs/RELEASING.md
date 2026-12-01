@@ -234,9 +234,10 @@ changed line in Hearth. Review these at every re-sync, and change a test and its
 approximate; if a file has moved, search it for `hook`, `settings.json` and `restart`.
 
 When Eidolon 0.2 is bundled (a project install wires no hooks; `--guards` and `--unwire` exist), flip these:
-- `tests/merge-acceptance.test.mjs`, near line 56: `assert.ok(existsSync(join(project, '.claude/settings.json')))` becomes a
-  check that a plain project install does not create `.claude/settings.json`, plus a check that it wrote the stub
-  `.claude/eidolon-manifest.yaml`. Line 54 (`restart Claude Code`) and the `CLAUDE.md` block (lines 23 to 31) stay.
+- `tests/merge-acceptance.test.mjs`, near line 56: it already checks that a plain project install does not create
+  `.claude/settings.json` (`prepareHearth` passes `wireHooks: false` unless `--guards`, whatever the bundle); add a check
+  that it wrote the stub `.claude/eidolon-manifest.yaml`, which 0.1.3 does not write. Line 54 (`restart Claude Code`) and
+  the `CLAUDE.md` block (lines 23 to 31) stay.
 - `tests/guard-flags.test.mjs`: the two refusal tests (`install.mjs` and `welcome.mjs` with the old bundle) call
   `oldBundle()` and fail when the bundle supports the flags, on purpose. Replace them with tests that a `--guards` preview
   plans `.claude/settings.json` and `.eidolon/policy-manifest.json`, that `--unwire` after a `--guards` install removes

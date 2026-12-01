@@ -27,8 +27,8 @@ claude plugin install eidolon --marketplace eidolonofficial/Hearth
 ```
 
 Claude Code fetches the plugin from this repository and keeps a copy. It adds the two skills,
-plus the specialist agents and the build workflow that Eidolon ships (the agents are named
-like `eidolon:verifier`), and nothing else: the plugin has no hooks and changes no settings.
+and, from the release that bundles Eidolon 0.2, the specialist agents and the build workflow that
+Eidolon ships (the agents are named like `eidolon:verifier`), and nothing else: the plugin has no hooks and changes no settings.
 Claude Code does the copying, so Hearth's own preview, lock check and backups (routes 2 and 3)
 do not apply here. The plugin writes nothing into your projects; Eidolon does that when you ask it to.
 
@@ -40,7 +40,8 @@ It holds two starters, a novice door and an operator door. Use one.
 
 ### The novice door
 
-Use this if you want the skills and nothing else. No Node, no Git, no extra tools.
+Use this if you want the skills and nothing else. Installing needs no Node, no Git and no extra tools;
+Eidolon itself then needs Node 22 and Git when it runs.
 
 - Windows: double-click `Start Here.cmd`. It runs `welcome.ps1` in Windows PowerShell 5.1.
 - macOS: open `macos/Welcome.command`. It is a plain bash script. Status: run on GitHub's macOS
@@ -76,7 +77,8 @@ or newer.
 - Any terminal: `node scripts/welcome.mjs`.
 
 From a terminal, both starters pass their arguments on, for example
-`"Operator Setup.cmd" C:\work\app --guards`. The macOS starter runs from the Hearth folder, so give
+`"Operator Setup.cmd" C:\work\app --guards` in Command Prompt, or
+`& ".\Operator Setup.cmd" C:\work\app --guards` in PowerShell. The macOS starter runs from the Hearth folder, so give
 it a project as a full path: a dot there means the Hearth folder.
 
 The picker is described under route 3.
@@ -112,7 +114,7 @@ change to `.claude/settings.json`:
 
 - `.claude/skills/eidolon` and `.claude/skills/setup`
 - marked sections in `CLAUDE.md` and `.gitignore`, between `eidolon:begin` and `eidolon:end` lines
-- a stub `.claude/eidolon-manifest.yaml`
+- a stub `.claude/eidolon-manifest.yaml`, from the release that bundles Eidolon 0.2
 
 Restart Claude Code in the project to pick up the skills. A skill that is already installed
 and identical to the bundled one is left as it is and needs no `replace`.
@@ -156,11 +158,17 @@ carries that digest, so only the previewed plan is applied.
 - Plugin: `claude plugin uninstall eidolon@hearth`, then `claude plugin marketplace remove hearth`.
 - User skills (zip or npm): delete `.claude/skills/eidolon` and `.claude/skills/setup` in your user
   folder. A copy that Hearth saved is in `.claude/skills/.hearth-backups` or `.eidolon/backups`.
-- A project install: first take the guard pack out if you added it, with
-  `npx eidolon-hearth . --unwire`. Then delete `.claude/skills/eidolon`,
-  `.claude/skills/setup` and `.claude/eidolon-manifest.yaml`, and remove the marked sections
-  from `CLAUDE.md` and `.gitignore` (the lines from `eidolon:begin` to `eidolon:end`). The
-  `.eidolon` folder holds backups and receipts; delete it when you no longer need them.
+- A project install: first take wired hooks out, before you delete anything, with
+  `npx eidolon-hearth@latest . --unwire`. That needs a Hearth that bundles Eidolon 0.2 or later.
+  It also takes out the hooks that a project install from an earlier Hearth wired (Eidolon 0.1.x
+  wired them without `--guards`), and it leaves `effortLevel`, `maxEffortLevel` and
+  `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, which those versions set, with a note: delete the
+  ones you did not set yourself, and delete `.claude/settings.json` if it then holds only `{}`.
+  Then delete `.claude/skills/eidolon`, `.claude/skills/setup` and
+  `.claude/eidolon-manifest.yaml`, and remove the marked sections from `CLAUDE.md` and
+  `.gitignore` (the lines from `eidolon:begin` to `eidolon:end`, marker lines included); delete
+  either file if that leaves it empty, and a `.claude/skills` folder left empty. The `.eidolon`
+  folder holds backups and receipts; delete it when you no longer need them.
 
 ## What is in this folder
 

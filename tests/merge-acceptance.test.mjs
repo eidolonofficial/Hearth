@@ -53,7 +53,8 @@ test('only the literal yes applies; the receipt and next step are printed', asyn
   assert.match(r.output, /Backup receipt: .*receipt\.json/);
   assert.match(r.output, /restart Claude Code/i);
   assert.ok(existsSync(join(project, '.claude/skills/eidolon/SKILL.md')));
-  assert.ok(existsSync(join(project, '.claude/settings.json')));
+  // A project install wires no hooks, whatever the bundled installer's own default (Eidolon 0.1.x wired them).
+  assert.equal(existsSync(join(project, '.claude/settings.json')), false, 'a project install wrote .claude/settings.json');
 });
 test('an existing skill needs the word replace and is backed up', async t => {
   const project = temporary(t);

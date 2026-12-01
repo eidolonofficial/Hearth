@@ -118,10 +118,10 @@ test('with a 0.2 bundle the picker passes --guards as wireHooks and --unwire as 
   assert.match(r.stdout, /Verified skill files: 0\nBackup receipt: none.*\nNOTE: plan note\n.*example guard pack is wired/);
   r = f.run('welcome.mjs', f.project, '--yes', '--unwire');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual(f.seen(), { project: f.project, replace: false, unwire: true }, '--unwire may not carry replace: the installer refuses the pair');
+  assert.deepEqual(f.seen(), { project: f.project, replace: false, unwire: true, wireHooks: false }, '--unwire may not carry replace: the installer refuses the pair');
   assert.match(r.stdout, /example guard pack is out; the skills and the two blocks stay/);
   r = f.run('welcome.mjs', f.project, '--yes');
-  assert.deepEqual(f.seen(), { project: f.project, replace: true }, 'no flag, no key: the installer keeps its own default');
+  assert.deepEqual(f.seen(), { project: f.project, replace: true, wireHooks: false }, 'no flag: wireHooks false, said outright, because the bundled installer before Eidolon 0.2 wired hooks by default');
   assert.match(r.stdout, /A project install wires no hooks; run this again with --guards/);
 });
 test('with a 0.2 bundle an unwire that finds nothing prints its notes and asks nothing', t => {
@@ -130,13 +130,18 @@ test('with a 0.2 bundle an unwire that finds nothing prints its notes and asks n
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /NOTE: plan note\nNothing to change in .*project; nothing was written\./);
   assert.doesNotMatch(r.stdout, /Type yes|Proposed locations/);
+  // As Eidolon 0.2's own installer does: a plan with nothing to change applies nothing, so any digest is accepted.
+  const applied = f.run('install.mjs', '--project', f.project, '--unwire', '--yes', '--expect-plan', 'not-the-digest');
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.equal(JSON.parse(applied.stdout).dryRun, false);
+  assert.equal(existsSync(f.project), false);
 });
 test('with a 0.2 bundle install.mjs maps --guards and --unwire to wireHooks and unwire and prints the notes beside the JSON', t => {
   const f = fixture(t);
   for (const [flag, key] of [['--guards', 'wireHooks'], ['--unwire', 'unwire']]) {
     const r = f.run('install.mjs', '--project', f.project, flag);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(f.seen(), { dryRun: true, project: f.project, [key]: true });
+    assert.deepEqual(f.seen(), { dryRun: true, project: f.project, wireHooks: false, [key]: true });
     assert.deepEqual(JSON.parse(r.stdout).notes, ['plan note']);
     assert.equal(r.stderr, 'NOTE: plan note\n');
   }

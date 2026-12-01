@@ -33,7 +33,9 @@ export function showPlan(plan,previews,log=console.log) {
 // Every bundled file is checked against vendor-lock.json before a plan exists; a mismatch stops here.
 export function prepareHearth(options={}) {
   assertGuardFlags(options);
-  return planInstall({...options,lock:join(ROOT,'vendor-lock.json'),sources:[{name:'eidolon',source:join(ROOT,'skills/eidolon')},{name:'setup',source:join(ROOT,'skills/setup')}]});
+  // A project install wires no hooks unless --guards asks. Said outright, not left to the bundled installer's default:
+  // Eidolon before 0.2 wired hooks on every project install.
+  return planInstall({...options,wireHooks:!!options.wireHooks,lock:join(ROOT,'vendor-lock.json'),sources:[{name:'eidolon',source:join(ROOT,'skills/eidolon')},{name:'setup',source:join(ROOT,'skills/setup')}]});
 }
 export function applyHearth(plan,options={}) {
   const result=applyPlan(plan,options);
@@ -42,7 +44,8 @@ export function applyHearth(plan,options={}) {
 }
 export function installHearth(options={}) {
   const plan=prepareHearth(options);
-  if(options.expectedPlan && options.expectedPlan!==plan.digest) throw Error('Installation changed since preview; review a new plan');
+  // A plan with nothing to change applies nothing, so its digest is not compared (Eidolon 0.2's installer does the same).
+  if(options.expectedPlan && plan.items.length && options.expectedPlan!==plan.digest) throw Error('Installation changed since preview; review a new plan');
   return applyHearth(plan,options);
 }
 export const planHearth=prepareHearth;
@@ -60,8 +63,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
         const value=args[++i]; if(!value||value.startsWith('--')) throw Error('Missing option value');
         options[flag==='--expect-plan'?'expectedPlan':flag.slice(2)]=value;
       } else if(flag==='--help') {
-        console.log('node scripts/install.mjs [--project PATH [--guards | --unwire] | --home PATH] [--yes --expect-plan DIGEST] [--replace]\nDefault: preview only. Installs for Claude Code. A home install copies skills; a project install copies skills and writes a CLAUDE.md block, a .gitignore block and a stub manifest. It wires no hooks.\n--guards (with --project) adds the example guard pack; --unwire (with --project) takes it out. Both need a bundled Eidolon 0.2 or later and are refused before anything is planned otherwise.\n--yes applies only the previewed plan: pass the planDigest the preview prints as --expect-plan, or the install is refused.'); process.exit(0);
-      } else throw Error('Unknown option');
+        console.log('node scripts/install.mjs [--project PATH [--guards | --unwire] | --home PATH] [--yes --expect-plan DIGEST] [--replace]\nDefault: preview only. Installs for Claude Code. A home install copies skills; a project install copies skills and writes a CLAUDE.md block, a .gitignore block and, with Eidolon 0.2 bundled, a stub manifest. It wires no hooks.\n--guards (with --project) adds the example guard pack; --unwire (with --project) takes it out. Both need a bundled Eidolon 0.2 or later and are refused before anything is planned otherwise.\n--yes applies only the previewed plan: pass the planDigest the preview prints as --expect-plan, or the install is refused.'); process.exit(0);
+      } else throw Error('Unknown option: '+flag);
     }
     assertGuardFlags(options);
     if(options.project&&options.home) throw Error('Choose project or home, not both');

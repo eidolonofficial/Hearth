@@ -69,5 +69,12 @@ test('CLI applies only the previewed plan and reports completion only after both
 test('CLI has no host option', () => {
   const result = spawnSync(process.execPath, [join(root, 'scripts/install.mjs'), '--host', 'otherhost'], { encoding: 'utf8' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Unknown option/);
+  assert.equal(result.stderr.trim(), 'HEARTH INSTALL: Unknown option: --host');
+});
+test('CLI names the option it does not know, and writes nothing', t => {
+  const home = tmp(t);
+  const result = spawnSync(process.execPath, [join(root, 'scripts/install.mjs'), '--home', home, '--yes', '--frobnicate'], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), 'HEARTH INSTALL: Unknown option: --frobnicate');
+  assert.deepEqual(readdirSync(home), []);
 });
