@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Operator door: terminal picker for Claude Code. Shows the plan, asks, then applies that plan.
 //   eidolon-hearth              user skills, with questions
-//   eidolon-hearth <project>    the project copy and its hooks (. for the current folder)
+//   eidolon-hearth <project>    the skills in that project (. for the current folder). A project install wires no hooks.
 //   --yes        no typed answers: an existing copy is replaced (a backup is kept) and the update question is skipped
 //   --home PATH  use PATH in place of the user folder (tests)
+//   --guards     with a project: also add the example guard pack (needs Eidolon 0.2 or later in this copy)
+//   --unwire     with a project: take the guard pack out of an existing install (needs Eidolon 0.2 or later in this copy)
 //   --version    print the version and stop
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
@@ -11,28 +13,27 @@ import { join, dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { prepareHearth, applyHearth } from './install.mjs';
+import { prepareHearth, applyHearth, assertGuardFlags, showPlan } from './install.mjs';
 import { checkForUpdate } from '../skills/eidolon/scripts/check-updates.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const args = process.argv.slice(2);
 const yes = args.includes('--yes');
+const guards = args.includes('--guards');
+const unwire = args.includes('--unwire');
 const homeAt = args.indexOf('--home');
 const home = homeAt >= 0 ? args[homeAt + 1] : undefined;
-const positional = args.filter((a, i) => !a.startsWith('-') && !(homeAt >= 0 && i === homeAt + 1));
+const isHomeValue = i => homeAt >= 0 && i === homeAt + 1;
+const positional = args.filter((a, i) => !a.startsWith('-') && !isHomeValue(i));
+// An option this picker does not know would otherwise be dropped without a word, and the install would run without it.
+const stray = args.find((a, i) => a.startsWith('-') && !isHomeValue(i) && !['--yes', '--home', '--guards', '--unwire', '--version'].includes(a));
+if (stray) { console.error('Unknown option: ' + stray + '. The options are --yes, --home PATH, --guards, --unwire and --version. Nothing was installed.'); process.exit(1); }
 if (args.includes('--version')) { console.log(VERSION); process.exit(0); }
-
-// Under each path: the text a plan will write, the settings diff, or the files a replacement adds, changes and removes.
-function show(plan, previews) {
-  for (const item of plan.items) {
-    console.log('  ' + item.path);
-    const preview = previews.find(p => p.path === item.path);
-    if (!preview) continue;
-    if (preview.files) { for (const [kind, list] of Object.entries(preview.files)) if (list.length) console.log('      ' + kind + ' (' + list.length + '): ' + list.join(', ')); }
-    else console.log((preview.diff ?? preview.text).trimEnd().replace(/^/gm, '      '));
-  }
-}
+// Refused here, before the update check, the questions and any plan: an older bundled Eidolon would ignore --unwire and install.
+try { assertGuardFlags({ wireHooks: guards, unwire }); } catch (e) { console.error(e.message); process.exit(1); }
+const wiring = { ...(guards && { wireHooks: true }), ...(unwire && { unwire: true }) };
+const printNotes = result => { for (const note of result.notes ?? []) console.log('NOTE: ' + note); };
 
 // One request to GitHub for the latest Hearth release (cached for a day), silent when it fails;
 // EIDOLON_UPDATE_CHECK=0 turns it off. On yes the newer version runs in place of this one, with the
@@ -63,23 +64,33 @@ try {
   const project = given !== undefined ? (given === '.' ? process.cwd() : given)
     : yes ? undefined : ((await rl.question('Project folder (leave blank for user skills only): ')).trim() || undefined);
   if (given !== undefined) console.log('Project folder: ' + project);
-  let replace = yes, plan, preview;
-  try { plan = prepareHearth({ project, home, replace }); preview = applyHearth(plan, { dryRun: true, replace }); }
+  // --unwire never replaces a skill, and the bundled installer refuses it together with replace.
+  let replace = yes && !unwire, plan, preview;
+  try { plan = prepareHearth({ project, home, replace, ...wiring }); preview = applyHearth(plan, { dryRun: true, replace }); }
   catch (e) {
-    if (!e.message.includes('--replace') || yes) throw e;
+    if (!e.message.includes('Skill already exists') || yes) throw e;
     console.log('A skill is already installed there. Replacing it moves your current copy to .eidolon/backups in the target folder, with a receipt. Nothing is deleted.');
     replace = (await rl.question('Type replace to review the replacement plan, or press Enter to stop: ')).trim() === 'replace';
     if (!replace) throw Error('Stopped; nothing installed');
-    plan = prepareHearth({ project, home, replace }); preview = applyHearth(plan, { dryRun: true, replace });
+    plan = prepareHearth({ project, home, replace, ...wiring }); preview = applyHearth(plan, { dryRun: true, replace });
   }
-  console.log('Proposed locations:');
-  show(plan, preview.previews);
-  if (!yes && (await rl.question('Type yes to apply exactly this plan: ')).trim() !== 'yes') throw Error('Stopped; nothing installed');
-  const result = applyHearth(plan, { replace, dryRun: false });
-  console.log('Verified skill files: ' + result.copied);
-  console.log('Backup receipt: ' + (result.backups ? join(result.backups, 'receipt.json') : 'none, nothing was replaced'));
-  console.log(project
-    ? 'Next: restart Claude Code in that project. The project hooks are active in the next session.'
-    : 'Next: open Claude Code and type /eidolon or /setup. Choose a project folder next time to wire project hooks.');
+  if (!plan.items.length) { printNotes(preview); console.log('Nothing to change in ' + (project ?? 'the user folder') + '; nothing was written.'); }
+  else {
+    console.log('Proposed locations:');
+    showPlan(plan, preview.previews);
+    printNotes(preview);
+    if (!yes && (await rl.question('Type yes to apply exactly this plan: ')).trim() !== 'yes') throw Error('Stopped; nothing installed');
+    const result = applyHearth(plan, { replace, dryRun: false });
+    console.log('Verified skill files: ' + result.copied);
+    console.log('Backup receipt: ' + (result.backups ? join(result.backups, 'receipt.json') : 'none, nothing was replaced'));
+    printNotes(result);
+    console.log(!project
+      ? 'Next: open Claude Code and type /eidolon or /setup. Choose a project folder next time to put the skills in one project; --guards then adds the example guard pack.'
+      : unwire
+        ? 'Next: restart Claude Code in that project. The example guard pack is out; the skills and the two blocks stay.'
+        : 'Next: restart Claude Code in that project, then type /eidolon or /setup. ' + (guards
+          ? 'The example guard pack is wired and runs from the next session.'
+          : 'A project install wires no hooks; run this again with --guards to add the example guard pack.'));
+  }
 } catch (e) { console.error(e.message); process.exitCode = 1; }
 finally { rl.close(); }

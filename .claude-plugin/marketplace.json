@@ -1,0 +1,14 @@
+{
+  "name": "hearth",
+  "owner": {
+    "name": "eidolonofficial"
+  },
+  "description": "Hearth installs Setup and Eidolon, two skills for Claude Code.",
+  "plugins": [
+    {
+      "name": "eidolon",
+      "source": "./",
+      "description": "Setup and Eidolon, two skills for Claude Code, with the agents and the workflow that Eidolon ships. No hooks, no settings changes."
+    }
+  ]
+}

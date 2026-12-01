@@ -4,7 +4,9 @@ Date: 2026-06-08
 Author: Jonah Butterbaugh (with Claude)
 Status: shipped as described, 2026-10-13. Section numbers are kept from the first
 spec so older references still resolve. Sections 8 to 11 and 14 were removed in the
-2026-10-13 re-cut, and section 16 went with them.
+2026-10-13 re-cut, and section 16 went with them. Updated 2026-12-01 for the plugin
+route and for a project install that wires no hooks (`docs/decisions/2026-12-01-plugin-first-no-default-hooks.md`);
+it describes the release that bundles Eidolon 0.2.
 
 ---
 
@@ -23,8 +25,9 @@ Everyday people running their own business, who are not confident with
 computers and would stop at "open PowerShell and paste this command." Hearth is
 built so that person is never lost and never made to feel small.
 
-A second, smaller group is operators who want project hooks wired in. They get
-their own door.
+A second, smaller group is operators who want the skills in one project, or the
+example guard pack. They get their own door. A third group already lives inside
+Claude Code and installs from its plugin menu.
 
 ## 3. The voice
 
@@ -59,28 +62,35 @@ Plain and warm. Short sentences. Second person, present tense.
 ## 5. What ships
 
 ```
+.claude-plugin/
+  plugin.json                The Claude Code plugin manifest. No hooks key, ever.
+  marketplace.json           Lists the plugin: /plugin marketplace add eidolonofficial/Hearth.
 Start Here.cmd               Windows novice door. Runs welcome.ps1 and pauses.
 welcome.ps1                  Windows novice door script. PowerShell 5.1, ASCII only.
-Operator Setup.cmd           Windows operator door. Checks for Node 22, runs scripts/welcome.mjs.
+Operator Setup.cmd           Windows operator door. Checks for Node 22, runs scripts/welcome.mjs with its arguments.
 READ ME FIRST.txt            Printable guide for the novice door.
 macos/
   Welcome.command            macOS novice door. Bash.
-  Operator Setup.command     macOS operator door. Checks for Node 22, runs scripts/welcome.mjs.
+  Operator Setup.command     macOS operator door. Checks for Node 22, runs scripts/welcome.mjs with its arguments.
   READ ME FIRST.txt          Printable guide, macOS version.
 scripts/
-  welcome.mjs                Operator picker: project folder, preview, yes, apply.
+  welcome.mjs                Operator picker: project folder, preview, yes, apply. Takes --guards and --unwire.
   install.mjs                Claude-only wrapper over the bundled Eidolon installer.
   sync-bundles.mjs           Regenerates skills/ from the commits pinned in the script and writes vendor-lock.json.
+  build-zip.mjs              Maintainer tool: builds the release zip from a tag.
   generator-regression.test.mjs  Checks that tampered bundles are refused. Needs .ci-source/.
 skills/
   eidolon/                   The Eidolon skill, as pinned in vendor-lock.json.
   setup/                     The Setup skill, as pinned in vendor-lock.json.
-tests/                       install, merge-acceptance, novice-door, claude-entry, branding-name.
+tests/                       Hearth's own tests. They stay in the repository and are not in the zip.
 assets/                      EidolonLogo.png, lantern.svg.
+package.json                 The npm package: name, version (every door reads it), bin, file list.
 vendor-lock.json             Commit pins and per-file hashes for skills/.
 README.md  CLAUDE.md  CHANGELOG.md  CREDITS.md  LICENSE  HEARTH-SPEC.md
-docs/decisions/              Dated decision records.
-.github/workflows/           compatibility.yml and integration-verification.yml.
+docs/
+  RELEASING.md               The maintainer's release runbook.
+  decisions/                 Dated decision records.
+.github/workflows/           compatibility.yml and integration-verification.yml. Not in the zip.
 ```
 
 ## 6. What is bundled
@@ -104,18 +114,35 @@ Novice door:
 Operator door:
 
 1. Check that `node` exists and is version 22 or newer. If not, print where to get it and stop.
-2. Ask for a project folder. Blank means user skills only.
-3. Check every bundled file against `vendor-lock.json`, then run a preview. If a skill
-   exists, ask for `replace` and explain the backup.
-4. Print `Proposed locations:` and every path, with the text to be written, the settings
-   diff, or the replace lists (added, changed, removed) under it.
-5. Require the literal `yes`. Apply the same plan that was previewed.
-6. Print the verified file count, the backup receipt path, and the next step: restart
-   Claude Code. Project hooks are active in the next session.
+2. Refuse an option the picker does not know, by name. Refuse `--guards` and `--unwire` when
+   the bundled Eidolon is older than 0.2, naming the bundled version, before anything is planned.
+3. Ask for a project folder. Blank means user skills only.
+4. Check every bundled file against `vendor-lock.json`, then run a preview. If a skill
+   exists and differs, ask for `replace` and explain the backup.
+5. Print `Proposed locations:` and every path, with the text to be written, the settings
+   diff, or the replace lists (added, changed, removed) under it, then every note the
+   installer returns. A plan with nothing in it ends here: the notes, and nothing written.
+6. Require the literal `yes`. Apply the same plan that was previewed.
+7. Print the verified file count, the backup receipt path, the notes, and the next step:
+   restart Claude Code. A project install wires no hooks; with `--guards` the example guard
+   pack is wired and runs from the next session; `--unwire` takes it out.
+
+Plugin route:
+
+1. In Claude Code the person types `/plugin install eidolon --marketplace eidolonofficial/Hearth`,
+   or `/plugin marketplace add eidolonofficial/Hearth` and then `/plugin install eidolon@hearth`.
+2. Claude Code copies the plugin and loads `skills/eidolon` and `skills/setup` as
+   `eidolon:eidolon` and `eidolon:setup`, plus the agents and the workflow that `plugin.json`
+   lists from `skills/eidolon/`. It loads no hooks. Hearth runs nothing and writes nothing into a project.
 
 ## 12. Safety and consent
 
 - Hearth ships the author's two skills and no one else's code.
+- The plugin carries no hooks: `plugin.json` has no `hooks` key and the repository has no
+  `hooks/hooks.json`, because Claude Code loads a plugin's hooks for everyone who installs it,
+  which would wire hooks without the opt-in. Hooks come only from `--guards`, on request.
+- The plugin route is Claude Code's own install. Its copy is not previewed or lock-checked by
+  Hearth; the preview, the lock check, replacement consent and backups belong to the operator door.
 - The novice door writes only under `.claude/skills` in the chosen home folder.
 - The operator door previews first, applies only the previewed plan, and refuses a
   plan whose targets changed after the preview.
@@ -145,8 +172,9 @@ Operator door:
 
 ## 15. Scope
 
-- Two doors: the novice door (PowerShell on Windows, bash on macOS) and the operator
-  door (a Node terminal picker).
+- Three routes, in this order: the plugin (Claude Code's own installer), the zip with its two
+  starters, and npm or git, which run the picker. The zip's starters are the novice door
+  (PowerShell on Windows, bash on macOS) and the operator door (a Node terminal picker).
 - Claude Code only.
 - The three graphical installers (WPF window, macOS app, browser page) were removed on
   2026-10-13, along with second-host support and the optional tool cards.

@@ -29,8 +29,10 @@ Delete these two folders from the .claude\skills folder in your user folder:
   setup
 If Hearth saved an older copy, it is in .claude\skills\.hearth-backups. Move it back.
 
-For people who want project hooks
+For people who want one project, or who already use Claude Code's plugin menu
 There is a second door, "Operator Setup.cmd". It needs Node 22 or newer. You do not
-need it for the steps above.
+need it for the steps above. It puts the skills into one project and wires no hooks.
+Inside Claude Code you can instead type: /plugin install eidolon --marketplace eidolonofficial/Hearth
+Use one way, not both.
 
 More: README.md. Credits: CREDITS.md. License: LICENSE.

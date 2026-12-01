@@ -4,11 +4,42 @@ Hearth installs two skills for Claude Code: Setup and Eidolon.
 
 Setup asks a few short questions at the start of a session and keeps notes for
 you. Eidolon reads a project and writes the files Claude Code needs to work well
-in it. In Claude Code you start them with `/setup` and `/eidolon`.
+in it. In Claude Code you start them with `/setup` and `/eidolon`. Installed as
+a plugin, the same two skills are named `/eidolon:setup` and `/eidolon:eidolon`.
 
-Hearth works with Claude Code only. It has two doors. Pick one.
+Hearth works with Claude Code only. Pick one of the ways in below. They are listed in
+the order to try them. Use one, not several: a plugin next to a copy from the zip gives you
+two copies of each skill.
 
-## Door 1: the novice door
+## 1. The plugin
+
+Use this if you already have Claude Code. Type it inside Claude Code:
+
+```
+/plugin install eidolon --marketplace eidolonofficial/Hearth
+```
+
+That one line needs Claude Code 2.1.275 or later. In two steps, which also works on
+older versions:
+
+```
+/plugin marketplace add eidolonofficial/Hearth
+/plugin install eidolon@hearth
+```
+
+Claude Code fetches the plugin from this repository and keeps a copy. It adds the two skills,
+plus the specialist agents and the build workflow that Eidolon ships (the agents are named
+like `eidolon:verifier`), and nothing else: the plugin has no hooks and changes no settings.
+Claude Code does the copying, so Hearth's own preview, lock check and backups (routes 2 and 3)
+do not apply here. The plugin writes nothing into your projects; Eidolon does that when you ask it to.
+
+## 2. The zip, with its two starters
+
+Download `Hearth-vX.Y.Z.zip` from the
+[latest release](https://github.com/eidolonofficial/Hearth/releases/latest) and unpack it.
+It holds two starters, a novice door and an operator door. Use one.
+
+### The novice door
 
 Use this if you want the skills and nothing else. No Node, no Git, no extra tools.
 
@@ -35,72 +66,136 @@ release exists it says so and asks; `yes` opens the download page and stops, Ent
 with the copy you have. No answer from GitHub means no notice. Set `EIDOLON_UPDATE_CHECK=0`
 to turn the check off.
 
-## Door 2: the operator door
+### The operator door
 
-Use this if you want project hooks. It needs Node 22 or newer.
+Use this if you want the skills in one project, or the example guard pack. It needs Node 22
+or newer.
 
 - Windows: double-click `Operator Setup.cmd`.
 - macOS: open `macos/Operator Setup.command`. Status: run on GitHub's macOS runner on 2026-10-13;
   not yet on a user's own Mac.
 - Any terminal: `node scripts/welcome.mjs`.
-- From npm, with Node 22: `npx eidolon-hearth` for user skills, or `npx eidolon-hearth .` inside a
-  project to wire its hooks. It runs the same picker from the published package `eidolon-hearth`.
 
-It checks your Node version first. If Node is missing or too old, it points you to
-https://nodejs.org and stops. It then asks GitHub once for the latest Hearth release (cached
+From a terminal, both starters pass their arguments on, for example
+`"Operator Setup.cmd" C:\work\app --guards`. The macOS starter runs from the Hearth folder, so give
+it a project as a full path: a dot there means the Hearth folder.
+
+The picker is described under route 3.
+
+## 3. npm and git
+
+These run the same picker as the operator door. They need Node 22 or newer.
+
+- npm: `npx eidolon-hearth` for user skills, or `npx eidolon-hearth .` inside a project.
+- Git: clone this repository, check out a release tag, and run `node scripts/welcome.mjs`.
+
+It checks your Node version first. If Node is missing or too old, the starters point you to
+https://nodejs.org and stop. The picker then asks GitHub once for the latest Hearth release (cached
 for a day; `EIDOLON_UPDATE_CHECK=0` turns it off). If a newer one exists it asks `Update now?`;
 `yes` runs the newer version in place of this one through `npm exec`, with the same arguments,
 and Enter continues with this copy. Then it asks for a project folder. Blank means user skills
 only. Flags: `--yes` applies without the typed answers (an existing copy is replaced, with a
 backup, and the update question is skipped), `--home <path>` swaps your user folder (tests),
-`--version` prints the version. Inside a Claude Code session, the Eidolon skill runs the same
-check at its start and asks you before it runs `npx -y eidolon-hearth@latest --yes`.
+`--guards` and `--unwire` are described below, `--version` prints the version. Any other option
+is refused by name before anything is planned. Inside a Claude Code session, the Eidolon skill
+runs the same check at its start and asks you before it runs `npx -y eidolon-hearth@latest --yes`.
 
 Before it plans, it checks every bundled file against `vendor-lock.json` and stops on a
 mismatch. It shows every path it will write under "Proposed locations:", with the text it
-will add, the settings diff, or the files a replacement adds, changes and removes. It writes
-only after you type `yes`. Then it prints the verified file count, the path of the backup
-receipt, and the next step.
+will add, the settings diff, or the files a replacement adds, changes and removes, and
+every note the installer has. It writes only after you type `yes`. Then it prints the
+verified file count, the path of the backup receipt, and the next step.
 
-A project install writes these inside the project:
+### What a project install writes
+
+A project install writes these inside the project, and no hooks, no permission rules and no
+change to `.claude/settings.json`:
 
 - `.claude/skills/eidolon` and `.claude/skills/setup`
-- `.claude/settings.json` with the hook entries, and `.claude/eidolon-manifest.yaml`
-- `.eidolon/policy-manifest.json`
 - marked sections in `CLAUDE.md` and `.gitignore`, between `eidolon:begin` and `eidolon:end` lines
+- a stub `.claude/eidolon-manifest.yaml`
 
-Restart Claude Code in the project. The hooks are active in the next session. They run
-Node, so keep Node installed for that project.
+Restart Claude Code in the project to pick up the skills. A skill that is already installed
+and identical to the bundled one is left as it is and needs no `replace`.
 
-If a skill already exists, you must type `replace` to review a replacement plan.
+### The example guard pack: `--guards` and `--unwire`
+
+Hooks are an opt-in. `--guards` with a project adds the example guard pack: hook handlers and a
+permission deny floor go into `.claude/settings.json`, and `.eidolon/policy-manifest.json`
+records what was wired. The hooks run Node, so keep Node installed for that project. They are
+active in the next session. `--unwire` takes that wiring out again: it removes what the policy
+manifest lists and nothing else; your own settings, the skill and the two marked sections stay.
+
+```
+npx eidolon-hearth . --guards
+npx eidolon-hearth . --unwire
+```
+
+Both flags need a copy of Hearth that bundles Eidolon 0.2 or later. An older copy refuses them
+by name, before anything is planned, and writes nothing.
+
+If a skill already exists and differs, you must type `replace` to review a replacement plan.
 Old files are kept under `.eidolon/backups/<id>/` in the target folder, with a
 `receipt.json`. Nothing is deleted. A plan that changed after you reviewed it is
 refused, and a failed install is never reported as a success.
 
-For scripts, `node scripts/install.mjs [--project PATH | --home PATH] [--yes --expect-plan DIGEST] [--replace]`
+For scripts, `node scripts/install.mjs [--project PATH [--guards | --unwire] | --home PATH] [--yes --expect-plan DIGEST] [--replace]`
 previews by default. The preview prints a `planDigest`; `--yes` is refused unless `--expect-plan`
 carries that digest, so only the previewed plan is applied.
 
+## Update
+
+- Plugin: `claude plugin marketplace update hearth`, then `claude plugin update eidolon@hearth`,
+  then restart Claude Code.
+- Zip: download the new zip and run the same starter again. An existing copy is kept in a
+  backup folder when you answer `replace`.
+- npm: `npx eidolon-hearth@latest`. The picker also offers the newer version when it finds one.
+- Git: check out the new release tag and run the picker again.
+
+## Uninstall
+
+- Plugin: `claude plugin uninstall eidolon@hearth`, then `claude plugin marketplace remove hearth`.
+- User skills (zip or npm): delete `.claude/skills/eidolon` and `.claude/skills/setup` in your user
+  folder. A copy that Hearth saved is in `.claude/skills/.hearth-backups` or `.eidolon/backups`.
+- A project install: first take the guard pack out if you added it, with
+  `npx eidolon-hearth . --unwire`. Then delete `.claude/skills/eidolon`,
+  `.claude/skills/setup` and `.claude/eidolon-manifest.yaml`, and remove the marked sections
+  from `CLAUDE.md` and `.gitignore` (the lines from `eidolon:begin` to `eidolon:end`). The
+  `.eidolon` folder holds backups and receipts; delete it when you no longer need them.
+
 ## What is in this folder
 
+- `.claude-plugin/` is the plugin: `plugin.json` and the `marketplace.json` that lists it. It has no
+  hooks key, and the repository has no `hooks/hooks.json`, because Claude Code loads a plugin's
+  hooks for everyone who installs it.
 - `skills/eidolon` and `skills/setup` are copies of the skills from their own repositories
   (`eidolonofficial/eidolon` and `eidolonofficial/eidolon-setup`). `vendor-lock.json` pins
   the exact commits and file hashes. Regenerate them only with `node scripts/sync-bundles.mjs`.
 - `READ ME FIRST.txt` is the printable guide for the novice door. `macos/READ ME FIRST.txt`
   is the macOS copy.
-- `HEARTH-SPEC.md` is the design record. `CHANGELOG.md` lists what changed.
+- `HEARTH-SPEC.md` is the design record. `CHANGELOG.md` lists what changed. `docs/RELEASING.md`
+  is the maintainer's runbook.
 
 ## Check it
+
+The tests are in the Git repository. The zip and the npm package do not carry `tests/`.
+
+In a clone of the repository:
 
 ```sh
 node --test tests/*.test.mjs
 ```
 
 The bundled suites run with `node --test "skills/eidolon/hooks/*.test.mjs" "skills/eidolon/scripts/*.test.mjs"`
-and `node --test skills/setup/tests/*.test.mjs`. A passing test is not a click-through on a
+and `node --test skills/setup/tests/*.test.mjs`. They are part of `skills/`, so they also run from
+the unpacked zip. `claude plugin validate .` checks the plugin files. A passing test is not a click-through on a
 real machine. The bash door and the operator wrapper run for real in the test suite wherever
 bash exists: Git Bash on Windows, and the Linux and macOS runners in CI. A run on a user's own
 Mac is still to be recorded.
+
+From the zip, the other check you have is the picker itself: it compares every bundled file with
+`vendor-lock.json` before it plans, and `node scripts/install.mjs --home <an existing folder>` shows
+the plan without writing anything.
 
 ## License and credits
 

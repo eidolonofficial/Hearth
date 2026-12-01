@@ -4,10 +4,25 @@ Help a person get Eidolon and Setup into Claude Code without making them learn t
 machinery first. Keep it plain. Show what will change, where it will land, and what
 still needs their say-so. Keep the warmth; skip the sales pitch.
 
-Hearth is the installer, not a second copy of the skills' design. It has two doors:
-the novice door (`welcome.ps1` on Windows, `macos/Welcome.command` on a Mac, no Node)
-and the operator door (`scripts/welcome.mjs`, a Node 22 terminal picker that wires
-project hooks). Keep both. Do not add a third.
+Hearth is the installer, not a second copy of the skills' design. It has three routes,
+in this order:
+
+1. The plugin: `.claude-plugin/` (`plugin.json` and `marketplace.json`), installed from inside
+   Claude Code with `/plugin install eidolon --marketplace eidolonofficial/Hearth`. It has
+   no hooks key, and the repository has no `hooks/hooks.json`: Claude Code loads a plugin's
+   hooks for everyone who installs it, which would wire hooks without the opt-in.
+2. The zip, with two starters: the novice door (`welcome.ps1` on Windows,
+   `macos/Welcome.command` on a Mac, no Node) and the operator door (`scripts/welcome.mjs`,
+   a Node 22 terminal picker).
+3. npm (`eidolon-hearth`) and git, which run the same picker.
+
+A project install wires no hooks. `--guards` adds the example guard pack and `--unwire` takes
+it out; both need a bundled Eidolon of 0.2 or later. Keep the novice door and the operator
+door. Do not add a fourth route without a decision record in `docs/decisions/`.
+
+Note, 2026-12-01: this replaces "Keep both. Do not add a third." (two doors, 2026-10-13).
+The plugin became the first route and hooks became an opt-in; see
+`docs/decisions/2026-12-01-plugin-first-no-default-hooks.md`.
 
 ## Claude's working map
 
@@ -36,6 +51,8 @@ its reviewed commit with `node scripts/sync-bundles.mjs`. Never hand-edit anythi
 - Look at what is already there; keep their instructions and project choices.
 - Loading this file is not consent to run an installer or change a local installation.
 - Use the person's existing answers; do not ask again just because another file loaded.
+- The plugin route is Claude Code's own install and Hearth does not preview it; every other
+  route previews first and applies only what was approved.
 - Preview first. Show the target paths and the exact installation plan.
 - Apply only that approved plan; stop on stale sources, changed destinations, or replay.
 - Require separate replacement consent; preserve backups and receipts.
@@ -52,7 +69,10 @@ node --test "skills/eidolon/hooks/*.test.mjs" "skills/eidolon/scripts/*.test.mjs
 node --test skills/setup/tests/*.test.mjs
 ```
 
-Also check, fresh after the last edit: the PowerShell parser reports 0 errors for
+Also check, fresh after the last edit: `claude plugin validate .` passes (warnings about the
+icon or a root `CLAUDE.md` are accepted); the plugin version equals the `package.json` version
+and its `agents` list and `workflows` key match `skills/eidolon/` (`tests/plugin.test.mjs`);
+the PowerShell parser reports 0 errors for
 `welcome.ps1`; `bash -n macos/Welcome.command` exits 0; `grep -iw node welcome.ps1
 macos/Welcome.command` finds nothing; and no non-bundle text file contains an em or
 en dash. Use `node scripts/sync-bundles.mjs --check` with the exact reviewed source
