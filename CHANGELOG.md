@@ -7,7 +7,7 @@ install wires no hooks, and `--guards` and `--unwire` reach the bundled installe
 
 Bundles
 
-- Eidolon at v0.2.0 (c07521b): the guard pack becomes an opt-in example, frozen at this release,
+- Eidolon at v0.2.0 (52797b0): the guard pack becomes an opt-in example, frozen at this release,
   Eidolon generates a project's own safety rules, and the build pipeline gets an executor
   (`skills/eidolon/workflows/`) and a roster of 17 agents (`skills/eidolon/agents/`), both named in
   the plugin manifest. It carries the fixes for the 95 findings of a Claude Security scan.

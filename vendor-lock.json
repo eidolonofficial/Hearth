@@ -1,6 +1,6 @@
 {
   "sources": {
-    "eidolon": "c07521b3fa2326edce25d6a6fbf473c1c8fb62c6",
+    "eidolon": "52797b08d8eeec7305d96acfc937e10601e89980",
     "setup": "d1f7a31a171a17460119ca82e44382e50f4a08ad"
   },
   "excluded": "^(?:\\.git|\\.github|\\.claude|\\.eidolon)(?:\\/|$)|^\\.gitignore$",
@@ -88,6 +88,7 @@
     "eidolon/docs/fixes/FIX-2026-12-02-close-parser-a.md": "6008a8490ee021ad02c7ff4150a4a10aea2cca4e9f85dd78ebb243664bd64002",
     "eidolon/docs/fixes/FIX-2026-12-02-close-parser-b.md": "6fb75b3061e4ce32e4f67ae43874fddbc848319165ec093eb94c3d85b833a3b1",
     "eidolon/docs/fixes/FIX-2026-12-02-close-write-guards.md": "bbb0158c69f4a666baa06242cf1d512661e5b086040f56ef955523ec282ebe5b",
+    "eidolon/docs/fixes/FIX-2026-12-02-macos-dev-fd-ebadf.md": "48ddbd814655c8aba9a25ee1b43294701b4f5eeee47fbc701880a160fa5ed10e",
     "eidolon/docs/insights/INSIGHT-2026-12-01-cold-reader-doc-test.md": "3aa69e2dd7553eddf3ecedd43c961fc881c0419d8ffcc89e7e13fb37ae04416b",
     "eidolon/docs/insights/INSIGHT-2026-12-01-cold-verify-catches-what-lenses-miss.md": "ddb8003eccbee7672605e4945c45045777f15bc02d60f829708e73d93406fd3d",
     "eidolon/docs/insights/INSIGHT-2026-12-01-frozen-copy-for-self-hashing-suites.md": "4e7d6a174c6664315ab4b32841d809bfbb1eb33097984152cb1f9a77d2e6d05b",
@@ -131,7 +132,7 @@
     "eidolon/hooks/review-round4-2026-10-13.test.mjs": "3ba62b096e23426898837f55aa52e12d48467a96dbd2aeb3c088460d430f1dee",
     "eidolon/hooks/review-round5-2026-10-14.test.mjs": "f0c1260882906f039e42e89b872e3cd7966a0861bc2e0bce47e815e594480ab0",
     "eidolon/hooks/review-round6-2026-10-14.test.mjs": "fe98964e3eb218c34c0d462e92c5140152c786d7908177672703026ae8193344",
-    "eidolon/hooks/runtime-integrity-guard.mjs": "df53012c0f54460f426d58a37345c6a904f278e9c3070cd1cd338d54c50af174",
+    "eidolon/hooks/runtime-integrity-guard.mjs": "57f91db9a22b1f843570a86b5d9f05c91ecf7956e0446ebc1148a515a80199d4",
     "eidolon/hooks/scan-close-close-parser-a.test.mjs": "395003772b1bc6573fe7e3a11b313712682d034312767e3f857e25f6b4414578",
     "eidolon/hooks/scan-close-close-parser-b.test.mjs": "9f1314aab5970449f91dd1d4f008c4ef0fb7cb56fd8c1f30a44407754376a3f4",
     "eidolon/hooks/scan-close-commit-quality.test.mjs": "c9d34738d12362c67a184d6673afcddb0f5e3a889334cc65d471bda62860d78b",

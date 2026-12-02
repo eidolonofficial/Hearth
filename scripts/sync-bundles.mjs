@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pins = { eidolon: 'c07521b3fa2326edce25d6a6fbf473c1c8fb62c6', setup: 'd1f7a31a171a17460119ca82e44382e50f4a08ad' };
+const pins = { eidolon: '52797b08d8eeec7305d96acfc937e10601e89980', setup: 'd1f7a31a171a17460119ca82e44382e50f4a08ad' };
 // The source repos' own root .gitignore stays out: npm renames .gitignore to .npmignore inside a published package, so a locked copy could never match there.
 const skip = /^(?:\.git|\.github|\.claude|\.eidolon)(?:\/|$)|^\.gitignore$/;
 const lock = { sources: pins, excluded: skip.source, files: {} };
