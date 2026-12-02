@@ -23,7 +23,7 @@ reflect_back: under 10 lines, one line per filled field, in the person's words
 reflect_chips: ["That's it", Fix something, Add more]
 ```
 
-Rule: never re-ask a field the dump filled; a null field becomes a chip question.
+Rule: never re-ask a field the dump filled; a null field gets a proposed default the person confirms with one yes, and the permission posture of an unattended run is always asked.
 Rule: "Fix something" asks one chip question per wrong line; "Add more" returns to the dump and re-extracts.
 Rule: "Skip" or "Ask me questions instead" goes straight to the four questions.
 
@@ -48,7 +48,7 @@ Rule: keep the handoff at `.claude/session.yaml`; never move or overwrite an exi
 Rule: preserve `docs/fixes`, `docs/insights`, the uncertainty and synthesis protocols, familiarity calibration, the least-code rule, run boundaries and interview intent.
 Rule: retire guidance through an active index, never by deleting evidence; `references/remember.md` resolves the old retirement wording in the workflow. Privacy deletion is separate, operator-approved maintenance.
 Rule: Setup is an instruction skill, not a running memory service or a security hook. Claim no automatic restore, capture or blocking unless the installed integration was observed working.
-Rule: use Eidolon's installer when hooks are needed. Never bypass Claude Code's hook trust or permission checks.
+Rule: Eidolon wires no hooks by default; it generates the safety rules a person chooses, and its installer wires the example guard pack only with --guards. Never bypass Claude Code's hook trust or permission checks.
 Rule: keep model and API credentials out of handoff files, logs and commits. Installs, deployments and deletion need the person's separate approval; loading this skill authorizes none of them.
 
 ## 4. Choose skills

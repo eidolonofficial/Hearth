@@ -1,5 +1,76 @@
 # Changelog
 
+## v0.2.0 (2026-12-01)
+
+Hearth becomes a Claude Code plugin marketplace, and its bundle moves to Eidolon 0.2: a project
+install wires no hooks, and `--guards` and `--unwire` reach the bundled installer.
+
+Bundles
+
+- Eidolon at v0.2.0 (52797b0): the guard pack becomes an opt-in example, frozen at this release,
+  Eidolon generates a project's own safety rules, and the build pipeline gets an executor
+  (`skills/eidolon/workflows/`) and a roster of 17 agents (`skills/eidolon/agents/`), both named in
+  the plugin manifest. It carries the fixes for the 95 findings of a Claude Security scan.
+- Setup at v0.2.0 (d1f7a31): the first-run flow matches a project install that wires no hooks,
+  and the install line is the two-line plugin route.
+
+Added
+
+- A Claude Code plugin, the first route in. `.claude-plugin/plugin.json` (`eidolon`) and
+  `.claude-plugin/marketplace.json` (`hearth`) make this repository installable with
+  `/plugin marketplace add eidolonofficial/Hearth` and `/plugin install eidolon@hearth` inside
+  Claude Code, or `claude plugin install eidolon --marketplace eidolonofficial/Hearth` in a
+  terminal (Claude Code 2.1.292 or later). The skills are `eidolon:eidolon` and
+  `eidolon:setup`. The plugin has no hooks key and the repository has no `hooks/hooks.json`.
+  `tests/plugin.test.mjs` checks both manifests, that the plugin version equals `package.json`,
+  that no hooks are declared, and that the `agents` list and `workflows` key match
+  `skills/eidolon/`.
+- `--guards` and `--unwire` in `scripts/install.mjs` and `scripts/welcome.mjs`. They reach the bundled
+  Eidolon installer as `wireHooks` and `unwire`, and only when the bundle's first `## vX.Y.Z`
+  heading is 0.2.0 or later. With an older bundle they are refused before anything is planned, with
+  a message that names the bundled version and says the flags arrive with Eidolon 0.2.
+  `tests/guard-flags.test.mjs` covers the version gate, the refusal for an older bundle, the option
+  mapping against a stand-in installer, and a real `--guards` then `--unwire` round trip through the
+  bundled installer, by `scripts/install.mjs` and by the picker.
+- The picker and the installer CLI print every note a plan result carries. A plan with nothing
+  to change (an unwire that finds nothing wired) prints its notes and asks nothing.
+- `Operator Setup.cmd` and `macos/Operator Setup.command` pass their arguments on to the picker.
+- `docs/decisions/2026-12-01-plugin-first-no-default-hooks.md`, which supersedes
+  `2026-10-13-two-doors.md`.
+
+Changed
+
+- The picker refuses an option it does not know, by name, where it used to drop it without a word.
+- The picker no longer treats every error that mentions `--replace` as an existing skill.
+- The picker's plan listing no longer throws on a preview that holds neither a diff nor text, only a file
+  list or a note (it moved to `showPlan` in `scripts/install.mjs`).
+- The sentences that promised hooks now say what a project install does with Eidolon 0.2: it
+  writes the skill, a `CLAUDE.md` block, a `.gitignore` block and a stub manifest, and wires no
+  hooks. `--guards` adds the example guard pack and `--unwire` takes it out. This covers the
+  README, both READ ME FIRST files, HEARTH-SPEC.md, CLAUDE.md, the help line of
+  `scripts/install.mjs`, the picker, and the `package.json` description. On hooks they hold with
+  the bundle at Eidolon 0.1.3 too: `prepareHearth` passes `wireHooks: false` unless `--guards` is
+  given, so the bundled installer, which wired hooks on every project install before 0.2, wires
+  none. `tests/merge-acceptance.test.mjs` checks that a project install writes no
+  `.claude/settings.json`, and that it writes the stub `.claude/eidolon-manifest.yaml`.
+- The installer CLI names an option it does not know (`Unknown option: --frobnicate`), as the
+  picker does.
+- README, Uninstall: take wired hooks out first with `npx eidolon-hearth@latest . --unwire`, which
+  also removes the hooks an earlier Hearth wired; say which settings keys 0.1.x set and stay.
+- README: the routes in order (plugin, zip, npm and git), how to update and how to uninstall, and a
+  "Check it" that does not send a zip user to tests the zip does not carry.
+- HEARTH-SPEC.md "What ships" lists what the zip holds, `.claude-plugin/`, `package.json`,
+  `scripts/build-zip.mjs` and `docs/RELEASING.md` included.
+- `docs/RELEASING.md`: the source tags wait until the bundled suites and CI pass; the zip checks run
+  after the release commit; the version rule says what to do when it cannot be met; npm is
+  checked from the packed tarball before it is published and from what npm serves after; the tag
+  and the release are checked before they are public (a draft release first); the hash on the
+  website is compared with the uploaded zip; plugin steps; the 0.2 flip list.
+
+Not done
+
+- No icon: the logo in `assets/` is not square.
+
 ## v0.1.2 (2026-10-14)
 
 Bundles
