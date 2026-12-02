@@ -37,7 +37,7 @@ test('--guards: a project install writes the Claude skill, hooks and instruction
   assert.ok(!existsSync(join(root, '.agents')) && !existsSync(join(root, 'AGENTS.md')));
   const claude = readFileSync(join(root, 'CLAUDE.md'), 'utf8'); assert.match(claude, /## Eidolon for Claude Code/);
   const matchers = settings(root).hooks.PreToolUse.map(g => g.matcher);
-  assert.deepEqual(matchers, ['Bash|PowerShell', 'Write|Edit', 'Agent|Task']);
+  assert.deepEqual(matchers, ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', 'Agent|Task']);
   assert.equal(readFileSync(join(root, '.claude/eidolon-manifest.yaml'), 'utf8'), 'version: 1\npolicy_manifest: .eidolon/policy-manifest.json\n');
   assert.ok(existsSync(join(root, '.eidolon/policy-manifest.json')), 'the stub names a manifest that was written');
 });
@@ -168,7 +168,7 @@ test('I5 --guards: reinstall replaces owned hook groups in place and leaves fore
   const next = settings(root), owned = ['guard-bash.mjs', 'guard-write.mjs', 'guard-dispatch.mjs', 'post-tool-entry.mjs', 'subagent-start.mjs', 'subagent-stop.mjs'];
   const mine = allHandlers(next).filter(h => owned.includes(basename(h.args?.[0] ?? '')));
   assert.equal(mine.length, 6); assert.ok(mine.every(h => h.command === 'node'));
-  assert.deepEqual(next.hooks.PreToolUse.map(g => g.matcher), ['Bash', 'Bash|PowerShell', 'Write|Edit', 'Agent|Task', 'Bash']);
+  assert.deepEqual(next.hooks.PreToolUse.map(g => g.matcher), ['Bash', 'Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit', 'Agent|Task', 'Bash']);
   assert.deepEqual(next.hooks.PreToolUse[0], foreign); assert.equal(next.hooks.PreToolUse[4].hooks[0].command, 'echo after');
   assert.equal(next.hooks.PostToolUse.length, 1); assert.equal(next.hooks.SubagentStart.length, 1); assert.equal(next.hooks.SubagentStop.length, 1);
 });
@@ -316,7 +316,7 @@ test('F11 replacing an existing skill previews added, changed and removed files'
 function cliFixture(t) {
   const base = tmp(t); mkdirSync(join(base, 'scripts')); mkdirSync(join(base, 'hooks'));
   copyFileSync(script, join(base, 'scripts/install.mjs'));
-  for (const f of ['confined-path.mjs', 'policy-manifest.mjs', 'operation.mjs']) copyFileSync(join(source, 'hooks', f), join(base, 'hooks', f));
+  for (const f of ['confined-path.mjs', 'policy-manifest.mjs', 'operation.mjs', 'trusted-exe.mjs']) copyFileSync(join(source, 'hooks', f), join(base, 'hooks', f));
   put(base, 'SKILL.md', '---\nname: eidolon\ndescription: fixture\n---\n');
   const home = tmp(t), env = fakeEnv(t), run = (...a) => spawnSync(process.execPath, [join(base, 'scripts/install.mjs'), '--home', home, ...a], { encoding: 'utf8', env });
   return { home, run };
@@ -348,7 +348,7 @@ const pathsOf = plan => plan.items.map(i => i.path);
 function projectCli(t) {
   const base = skillSrc(t, 'eidolon'), env = fakeEnv(t); mkdirSync(join(base, 'scripts'));
   copyFileSync(script, join(base, 'scripts/install.mjs'));
-  for (const f of ['confined-path.mjs', 'policy-manifest.mjs', 'operation.mjs']) copyFileSync(join(source, 'hooks', f), join(base, 'hooks', f));
+  for (const f of ['confined-path.mjs', 'policy-manifest.mjs', 'operation.mjs', 'trusted-exe.mjs']) copyFileSync(join(source, 'hooks', f), join(base, 'hooks', f));
   return (...a) => spawnSync(process.execPath, [join(base, 'scripts/install.mjs'), ...a], { encoding: 'utf8', env });
 }
 

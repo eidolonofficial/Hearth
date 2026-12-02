@@ -121,9 +121,12 @@ and identical to the bundled one is left as it is and needs no `replace`.
 
 ### The example guard pack: `--guards` and `--unwire`
 
-Hooks are an opt-in. `--guards` with a project adds the example guard pack: hook handlers and a
-permission deny floor go into `.claude/settings.json`, and `.eidolon/policy-manifest.json`
-records what was wired. The hooks run Node, so keep Node installed for that project. They are
+Hooks are an opt-in. The example guard pack is frozen at Eidolon 0.2.0: it keeps working and
+gets no new checks, and the spellings known to pass it are listed in the bundled
+`skills/eidolon/hooks/README.md`, under "Known gaps". For isolation, use Claude Code's sandbox
+mode or a container, permission deny rules and git. `--guards` with a project adds the pack:
+hook handlers and a permission deny floor go into `.claude/settings.json`, and
+`.eidolon/policy-manifest.json` records what was wired. The hooks run Node, so keep Node installed for that project. They are
 active in the next session. `--unwire` takes that wiring out again: it removes what the policy
 manifest lists and nothing else; your own settings, the skill and the two marked sections stay.
 

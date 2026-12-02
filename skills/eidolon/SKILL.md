@@ -67,7 +67,8 @@ orchestration:
   stops:      a build stops for the person only at its tier's stops and at a consent moment (references/build-pipeline.md)
 safety_rules:
   default:  Eidolon wires no hooks; setup generates the rules the person chooses (references/hook-generation.md)
-  pack:     the example guard pack in hooks/ is opt-in: scripts/install.mjs --guards wires it and --unwire removes it; a person runs both
+  pack:     the example guard pack in hooks/ is opt-in and frozen at 0.2.0 (no new checks; its gaps are listed): scripts/install.mjs
+            --guards wires it and --unwire removes it; a person runs both. For isolation, point to the sandbox, permission rules and git
   posture:  every hook, generated or shipped, is a lexical check on one tool call: defense in depth, never a sandbox (hooks/README.md)
 ```
 
@@ -77,7 +78,8 @@ safety_rules:
 
 1. If no path was given, use `.`; do not ask for one.
 2. Run `node <skill root>/scripts/check-updates.mjs` (two requests to GitHub at most once a day; it
-   writes only a small cache file in the OS temp folder; `EIDOLON_UPDATE_CHECK=0` turns it off). If it prints `UPDATE AVAILABLE`, name both versions and
+   writes only a small cache file, `eidolon/update-check.json` under `$XDG_CACHE_HOME` or `~/.cache`;
+   `EIDOLON_UPDATE_CHECK=0` turns it off). If it prints `UPDATE AVAILABLE`, name both versions and
    ask once, with AskUserQuestion, whether to update now. On yes, update the copy that is loaded: for
    the plugin, `claude plugin update eidolon@hearth`; otherwise `npx -y eidolon-hearth@latest --yes` for
    the user copy, with ` .` added for a project copy. Keep one copy per machine: a user copy wins over a

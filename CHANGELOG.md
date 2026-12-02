@@ -7,9 +7,10 @@ install wires no hooks, and `--guards` and `--unwire` reach the bundled installe
 
 Bundles
 
-- Eidolon at v0.2.0 (9f44eda): the guard pack becomes an opt-in example, Eidolon generates a
-  project's own safety rules, and the build pipeline gets an executor (`skills/eidolon/workflows/`)
-  and a roster of 17 agents (`skills/eidolon/agents/`), both named in the plugin manifest.
+- Eidolon at v0.2.0 (c07521b): the guard pack becomes an opt-in example, frozen at this release,
+  Eidolon generates a project's own safety rules, and the build pipeline gets an executor
+  (`skills/eidolon/workflows/`) and a roster of 17 agents (`skills/eidolon/agents/`), both named in
+  the plugin manifest. It carries the fixes for the 95 findings of a Claude Security scan.
 - Setup at v0.2.0 (d1f7a31): the first-run flow matches a project install that wires no hooks,
   and the install line is the two-line plugin route.
 

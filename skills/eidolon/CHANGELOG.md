@@ -72,6 +72,60 @@ Fixed (each with a record in `docs/fixes/`):
 Also: the model-tier check advises instead of asking, and eight ordinary words left the
 sensitive-dispatch list.
 
+Security: a Claude Security scan of this release (claude-security 0.13.1, the whole repository
+at medium effort, on 9f44eda) reported 95 findings, 68 medium and 27 low, each one kept by the
+scan's verifier panel: 54 in the shell parser (`hooks/shell-operation.mjs`), 12 in the
+commit-quality guard, 6 in the write lanes and the rest in the runtime-integrity, persona,
+settings, record and hook guards, the installer, the update check, the agent emitter, the
+post-commit hook and the find-skills reach. Every finding is fixed with a test that reproduced
+it first. The records are `docs/fixes/FIX-2026-12-01-bare-program-spawn.md` and the nine
+`docs/fixes/FIX-2026-12-01-scan-*.md` files. In short:
+- a hook or script that starts git, tar or another program finds it on PATH, never in the
+  project folder, where Windows would look first (`hooks/trusted-exe.mjs`);
+- the shell parser reads quoting, substitutions, heredocs, subshells, PowerShell expressions and
+  `cd` the way bash and PowerShell do, follows more verbs and tools (package runners, `sed`,
+  `xargs`, `rsync`, `robocopy`, `mklink`), and judges an operand at the path the system opens
+  (`~`, `cd -`, Windows colon, trailing-dot and device spellings);
+- git is read as git reads itself: abbreviated options, aliases and `--config-env`, the work
+  tree and git directory options and variables, magic pathspecs, and the options and stored
+  settings that make git run a command or write a file;
+- where a guard cannot read a command or a path whole, it fails closed: an ask for the
+  controller, a block for a worker;
+- the write guards see `MultiEdit` and `NotebookEdit`, refuse a write inside `.git` (a hook file
+  there is asked about, as before) and a path spelled another way that leads into the project,
+  and ask before a settings change to `env`,
+  `hooks`, `statusLine`, `apiKeyHelper`, `plugins` or `permissions` other than an added deny
+  rule (a worker is blocked);
+- the update check keeps its cache in the person's own cache folder
+  (`eidolon/update-check.json` under `$XDG_CACHE_HOME` or `~/.cache`), never the shared temp
+  folder;
+- the skill scout holds web tools only and returns the commit it read, and the controller
+  installs exactly that commit.
+
+What this changes for a wired project: `--guards` now wires the write hooks on
+`Write|Edit|MultiEdit|NotebookEdit`; an install wired earlier keeps `Write|Edit` until a person
+runs `--guards` again. Some commands that passed now ask or block, among them a worker's lone
+`git checkout <path>` (use `git checkout -- <path>`), a worker's whole-tree git command with no
+lane that would change a protected file, and a package runner (`npm`, `npx`, `make`, `pytest`
+and kin) whose arguments name a protected path, since those tools are no longer read as inert.
+A commit message is read by the guards, and can block or ask, whenever the shell or git could
+run it, which now includes a command holding any character above printable ASCII outside the
+message (an accented file name, for example). A worker's `git checkout a b` without `--` blocks,
+and so does a command whose quoted text holds brace groups that would expand past 256 words
+(an inline JSON array of nine or more two-key objects: write the data to a file instead).
+The records list each one.
+
+A closing pass over the review of those fixes closed 38 of its 41 follow-ups, two more in
+part (`docs/fixes/FIX-2026-12-02-close-*.md`), and a last fix judges a git command again as bash
+expands its brace groups, so `git commit {--no-verify,-m} x` blocks like `--no-verify`.
+
+Frozen: the example guard pack is frozen at 0.2.0 (`docs/decisions/2026-12-02-guard-pack-frozen.md`).
+It judges commands from their text, and every review found spellings that slip past that; the
+ones still known are listed under "Known gaps" in `hooks/README.md`, and new ones will be listed
+there, not fixed. It keeps working for a person who wires it. For isolation, use Claude Code's
+sandbox mode or a container, permission deny rules and git; for a project's own rules,
+`references/hook-generation.md`.
+
 The README is rewritten for a first-time reader: what to install first and how to check it,
 how to open the project in a terminal, what Eidolon installs today against what this
 repository describes, where the installer lives and the full apply command, update and

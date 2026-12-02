@@ -26,7 +26,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join, resolve, posix } from "node:path";
 import {confinedPath, canonicalPath} from './confined-path.mjs';
-import {actorIdentity, actorPath, policyRoot, boundedRead} from "./operation.mjs";
+import {actorIdentity, actorPath, policyRoot, boundedRead, rawTarget} from "./operation.mjs";
 import { runHook, touchesHookSuite, emitVerdict, withoutMessage } from "./lib.mjs";
 import { tolerant, shellPathFacts } from "./shell-operation.mjs";
 
@@ -180,9 +180,168 @@ function pathspecReachesSeat(command) {
   }
   return false;
 }
-function shellChangesSeat(j, root) {
+// Windows and macOS open a file whatever the case of its name, and Windows drops a trailing dot or space from it.
+const fold = (p) => (process.platform === "win32" ? p.toLowerCase().replace(/[. ]+$/, "") : process.platform === "darwin" ? p.toLowerCase() : p);
+// The Write and Edit route to the seat, by the file a path names and not by its spelling: .claude/./active-persona.json,
+// .claude//active-persona.json, .claude/x/../active-persona.json and, where the volume ignores case, .claude/Active-Persona.json
+// all open the seat file.
+function writesSeat(j, root) {
+  return (j.tool_name === "Write" || j.tool_name === "Edit") && fold(rawTarget(j)) === fold(canonicalPath(resolve(root, ".claude/active-persona.json")));
+}
+// bash brace-expands a word before git reads it: git {clean,-fdx} runs git clean -fdx, and {,git} clean runs git clean. This is
+// one word as bash expands it, in bash's order: the first { whose matching } closes a comma list or a sequence ({a..e}, {1..9}) at
+// its own level is a group, and each of its parts, expanded in turn, is joined to every expansion of the rest of the word; a { that
+// opens no group is read as written. A quoted span, a backslash escape and a ${ } are one unit each, never part of a group. Null
+// past 256 words or a megabyte of work, so a crafted word cannot stall the hook.
+function expandWord(word, budget = { chars: 1 << 20 }) {
+  if ((budget.chars -= word.length + 1) < 0) return null;
+  for (let i = 0; i < word.length; i = unitEnd(word, i)) {
+    if (word[i] !== "{") continue;
+    const cuts = [i]; let depth = 0, close = -1;
+    for (let k = i; k < word.length && close < 0; k = unitEnd(word, k)) {
+      if (word[k] === "{") depth++;
+      else if (word[k] === "}" && --depth === 0) close = k;
+      else if (word[k] === "," && depth === 1 && cuts.push(k) > 256) return null;
+    }
+    if (close < 0) continue;
+    const bounds = [...cuts, close];
+    const parts = cuts.length > 1 ? bounds.slice(1).map((end, n) => word.slice(bounds[n] + 1, end)) : sequence(word.slice(i + 1, close));
+    if (!parts) continue;
+    const head = word.slice(0, i), tails = expandWord(word.slice(close + 1), budget), out = [];
+    if (!tails) return null;
+    for (const part of parts) {
+      const mids = expandWord(part, budget);
+      if (!mids) return null;
+      for (const mid of mids) for (const tail of tails) {
+        if (out.length >= 256 || (budget.chars -= head.length + mid.length + tail.length) < 0) return null;
+        out.push(head + mid + tail);
+      }
+    }
+    return out;
+  }
+  return [word];
+}
+// The index just past the unit of a word that starts at i: a backslash escape, a quoted span ($'...' and "..." read backslash
+// escapes), a ${ } (closed by the first } outside a nested ${ }, as bash closes one), or one character.
+function unitEnd(w, i) {
+  const c = w[i];
+  if (c === "\\") return i + 2;
+  if (c === "'" || c === '"' || (c === "$" && w[i + 1] === "'")) {
+    const q = c === '"' ? '"' : "'", escapes = c !== "'";
+    for (let k = c === "$" ? i + 2 : i + 1; k < w.length; k++) {
+      if (escapes && w[k] === "\\") k++;
+      else if (w[k] === q) return k + 1;
+    }
+    return w.length;
+  }
+  if (c === "$" && w[i + 1] === "{") {
+    for (let k = i + 2, depth = 1; k < w.length; k++) {
+      if (w[k] === "\\") k++;
+      else if (w[k] === "$" && w[k + 1] === "{") { depth++; k++; }
+      else if (w[k] === "}" && --depth === 0) return k + 1;
+    }
+    return w.length;
+  }
+  return i + 1;
+}
+// bash reads a $( ), a backtick body and a ${ } as part of one word, blanks inside them included, where the split below cuts at
+// every blank outside quotes. So while the command holds an unquoted brace group, a word that holds a $( ) or a backtick and a
+// brace, or a word whose braces do not pair up (a lone { or } of a group command aside), cannot be expanded here.
+function unreadable(parts) {
+  if (!/\{[^{}]*?(?:,|\.\.)/.test(parts.join(""))) return false;
+  return parts.some((w, k) => k % 2 === 0 && w !== "{" && w !== "}" &&
+    ((/\$\(|`/.test(w) && w.includes("{")) || w.split("{").length !== w.split("}").length));
+}
+// The readings of a bash command that holds braces, for a judge to read as well as the command: first the command as bash
+// brace-expands it before it runs a word; then, when that reading leaves braces as written (inside quotes, a comment or a heredoc
+// body, which a shell that reads the text again would expand), the command with those braces and commas made blanks, and with
+// every word expanded. Null when a reading cannot be made: a group unreadable above, or more than 256 words added (each added word
+// is a path the parser looks up). A commit message is left out first. lanes.mjs reads git commands from these readings.
+export function braceReadings(command) {
+  const bare = withoutMessage(command), { parts, flat } = shellRead(bare), reading = expandParts(parts);
+  if (reading === null) return null;
+  if (flat === bare) return [reading];
+  const every = everyWord(bare);
+  return every === null ? null : [reading, flat, every];
+}
+function expandParts(parts) {
+  if (unreadable(parts)) return null;
+  const words = parts.map((w) => (w.includes("{") ? expandWord(w) : [w]));
+  if (words.includes(null) || words.reduce((n, w) => n + w.length - 1, 0) > 256) return null;
+  return words.map((w) => w.join(" ")).join("").split(OPEN).join("{").split(CLOSE).join("}");
+}
+// Every word as a shell that reads the text again would see it (bash -c "...", eval "...", a heredoc fed to bash), and so also
+// wherever the pass below may misplace a quote (a construct it does not parse): quotes and backslashes dropped, the text cut at
+// blanks and at ; & | ( ) < > and backticks, and every brace group expanded, so a word joined across quoted braces
+// ("git cl{ean,x}") is whole again. Null past the same bounds.
+function everyWord(text) {
+  let added = 0;
+  const out = text.replace(/\$?['"]|\\/g, "").split(/([\s;&|()<>`]+)/).map((t, k) => {
+    if (k % 2 || !t.includes("{")) return t;
+    const words = expandWord(t);
+    if (words) added += words.length - 1;
+    return words && words.join(" ");
+  });
+  return out.includes(null) || added > 256 ? null : out.join("");
+}
+// One pass over a bash command. `parts` holds its words and the gaps between them, split where bash splits (at whitespace
+// outside quotes and not after a backslash, so {clean,-e,"a b"} stays one word), with each brace inside quotes masked:
+// bash expands none there. A comment, to the end of its line, and a heredoc body, to its delimiter line, are text whose
+// quotes change nothing and whose braces bash does not expand, so they are masked the same way (an apostrophe there must
+// not open a quote that hides the next line). `flat` is the command with each masked brace or comma made a space, for a
+// nested shell (bash -c "git {clean,-fdx}") that would expand them; it never grows, so it costs what the command costs.
+const OPEN = String.fromCharCode(1), CLOSE = String.fromCharCode(2);
+// A heredoc operator and its delimiter word, on one line; at most 16 per line are read, which keeps the pass linear.
+const HEREDOC = /<<(-?)[ \t]*((?:[^\s;&|()<>'"\\]|\\.|'[^'\n]*'|"[^"\n]*")+)/y;
+function shellRead(s) {
+  const parts = [], pending = []; let quote = "", gap = false, word = "", flat = "", end = -1;
+  for (let i = 0; i < s.length; i++) {
+    let c = s[i];
+    if ((quote === "#" && c === "\n") || (quote === "<<" && i >= end)) quote = "";
+    const here = !quote && (c === " " || c === "\t" || c === "\n" || c === "\r");
+    if (here !== gap) { parts.push(word); word = ""; gap = here; }
+    let m;
+    if (!quote && c === "\n" && pending.length) { end = heredocEnd(s, i + 1, pending.splice(0)); quote = "<<"; }
+    else if (!quote && c === "#" && (i === 0 || /[\s;&|()<>]/.test(s[i - 1]))) quote = "#";
+    else if (!quote && c === "<" && s[i - 1] !== "<" && s[i + 2] !== "<" && pending.length < 16 && ((HEREDOC.lastIndex = i), (m = HEREDOC.exec(s))))
+      pending.push({ delim: m[2].replace(/\\(.)/g, "$1").replace(/['"]/g, ""), strip: m[1] === "-" });
+    else if (c === "\\" && (!quote || quote === '"') && i + 1 < s.length) c += s[++i];
+    else if (quote === "'" || quote === '"' ? c === quote : !quote && (c === "'" || c === '"')) quote = quote ? "" : c;
+    else if (quote && (c === "{" || c === "}" || c === ",")) { flat += " "; word += c === "{" ? OPEN : c === "}" ? CLOSE : c; continue; }
+    flat += c; word += c;
+  }
+  parts.push(word);
+  return { parts, flat };
+}
+// Where the bodies of the heredocs a line opened end, read from `start`, the start of the next line: the newline that ends
+// the last delimiter line, or the end of the command when a delimiter line is missing.
+function heredocEnd(s, start, pending) {
+  let pos = start, last = s.length;
+  for (const { delim, strip } of pending) {
+    last = s.length;
+    while (pos < s.length) {
+      let eol = s.indexOf("\n", pos);
+      if (eol < 0) eol = s.length;
+      let line = s.slice(pos, eol).replace(/\r$/, "");
+      if (strip) line = line.replace(/^\t+/, "");
+      pos = eol + 1;
+      if (line === delim) { last = eol; break; }
+    }
+  }
+  return last;
+}
+// {a..e}, {1..9} and a step ({1..9..2}); a numeric run past 256 spells no git word and is read as written.
+function sequence(body) {
+  const m = /^(?:(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z]))(?:\.\.(-?\d+))?$/.exec(body);
+  if (!m) return null;
+  const num = m[1] !== undefined, from = num ? +m[1] : m[3].charCodeAt(0), to = num ? +m[2] : m[4].charCodeAt(0);
+  const step = Math.abs(+(m[5] ?? 1)) || 1, out = [];
+  if (Math.abs(to - from) / step > 256) return null;
+  for (let v = from; from <= to ? v <= to : v >= to; v += from <= to ? step : -step) out.push(num ? String(v) : String.fromCharCode(v));
+  return out;
+}
+function shellChangesSeat(j, root, expanded = false) {
   if (j.tool_name !== "Bash") return false;
-  const fold = (p) => (process.platform === "win32" ? p.toLowerCase().replace(/[. ]+$/, "") : p);
   const command = String(j.tool_input?.command ?? "");
   const seat = fold(canonicalPath(resolve(root, ".claude/active-persona.json"))), claude = fold(canonicalPath(resolve(root, ".claude")));
   const top = fold(canonicalPath(resolve(root)));
@@ -201,6 +360,13 @@ function shellChangesSeat(j, root) {
   const unquote = (s) => (j.shell_language === "powershell" ? s.replace(/\\/g, "/").replace(/`/g, "") : s.replace(/\\/g, ""))
     .replace(/\$(?=['"])/g, "").replace(/(['"])([\w.\/-]*)\1/g, "$2");
   const bare = withoutMessage(command); // a commit message may name these words
+  // A bash command that holds braces is judged again, in full, in each of its brace readings: as bash expands it and, where that
+  // leaves braces as written (inside quotes, a comment or a heredoc body), with those braces made blanks and with every word
+  // expanded. A reading that cannot be made fails closed: a crafted command must not stall the hook or hide a word.
+  if (!expanded && j.shell_language !== "powershell" && bare.includes("{")) {
+    const readings = braceReadings(bare);
+    if (!readings || readings.some((text) => text !== bare && shellChangesSeat({ ...j, tool_input: { command: text } }, root, true))) return true;
+  }
   if ([bare, unquote(bare)].some((c) => GIT_SWEEP.test(c) || pathspecReachesSeat(c))) return true;
   // shortcut: a lexical net for what the parser cannot place (a > glued to a word, input piped into Remove-Item, a .NET
   // call, curl -o, a cd alias): a worker's command that names the seat file and is not one plain read. It also blocks a
@@ -252,7 +418,7 @@ export function evaluateSeat(seat, toolName, toolInput, ctx = {}) {
 // hooks/guard-write.mjs) and the standalone entry share one behavior.
 export function evalPersonaConduct(j) {
   const cwd = policyRoot(j), identity = actorIdentity(j);
-  if(identity.worker && (isSeatRepair(j.tool_name,j.tool_input||{}) || shellChangesSeat(j,cwd)))return {kind:'block',label:'PERSONA CONDUCT GUARD',why:'A worker cannot edit or clear the shared controller seat. Return the repair to the controller; no state was changed.'};
+  if(identity.worker && (isSeatRepair(j.tool_name,j.tool_input||{}) || writesSeat(j,cwd) || shellChangesSeat(j,cwd)))return {kind:'block',label:'PERSONA CONDUCT GUARD',why:'A worker cannot edit or clear the shared controller seat. Return the repair to the controller; no state was changed.'};
   const scoped = actorPath(j, 'persona.json');
   const ownSeat = existsSync(scoped); // false: no seat of this actor's own, so the shared seat applies
   const seatFile = ownSeat ? scoped : confinedPath(cwd,cwd,'.claude/active-persona.json');
