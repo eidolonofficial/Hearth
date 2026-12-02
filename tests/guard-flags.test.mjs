@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertGuardFlags, bundledEidolonVersion, guardFlagsSupported, showPlan } from '../scripts/install.mjs';
@@ -13,7 +13,7 @@ import { assertGuardFlags, bundledEidolonVersion, guardFlagsSupported, showPlan 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = t => { const p = realpathSync(mkdtempSync(join(tmpdir(), 'hearth-guards-'))); t.after(() => rmSync(p, { recursive: true, force: true })); return p; };
 const node = (args, options = {}) => spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60000, ...options, env: { ...process.env, EIDOLON_UPDATE_CHECK: '0', ...options.env } });
-const rel = (root, path) => relative(root, path).replaceAll('\\', '/');
+const PLANNED = ['.claude/settings.json', '.eidolon/policy-manifest.json', '.claude/eidolon-manifest.yaml'];
 const hooksIn = project => Object.keys(JSON.parse(readFileSync(join(project, '.claude/settings.json'), 'utf8')).hooks ?? {});
 
 test('the version gate: 0.2.0 or later supports the flags, 0.1.3 does not, a missing or odd heading does not', () => {
@@ -47,7 +47,8 @@ test('install.mjs with the bundled installer: --guards previews and wires the pa
   assert.equal(r.status, 0, r.stderr);
   let plan = JSON.parse(r.stdout);
   assert.equal(plan.dryRun, true);
-  for (const path of ['.claude/settings.json', '.eidolon/policy-manifest.json', '.claude/eidolon-manifest.yaml']) assert.ok(plan.paths.map(p => rel(project, p)).includes(path), path);
+  // by suffix: a temp folder can be spelled with an 8.3 short name while the plan gives the long one
+  for (const path of PLANNED) assert.ok(plan.paths.some(p => p.replaceAll('\\', '/').endsWith('/' + path)), path);
   assert.deepEqual(readdirSync(project), [], 'a preview writes nothing');
   r = run('--guards', '--yes', '--expect-plan', plan.planDigest);
   assert.equal(r.status, 0, r.stderr);
