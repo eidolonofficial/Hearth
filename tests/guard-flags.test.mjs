@@ -52,7 +52,7 @@ test('welcome.mjs: --guards and --unwire reach the bundled installer, which refu
   assert.deepEqual(readdirSync(project), [], 'nothing was written in the project');
   assert.deepEqual(readdirSync(home), [], 'nor in the home folder');
 });
-test('a project wired by the 0.2.0 guard pack is refused through every Hearth door, with and without --yes, and nothing is written', t => {
+test('a project wired by the 0.2.0 guard pack is refused through both doors that plan, with and without --yes, and nothing is written', t => {
   const project = wiredProject(t), before = listing(project);
   const settings = readFileSync(join(project, '.claude/settings.json'), 'utf8');
   const doors = [

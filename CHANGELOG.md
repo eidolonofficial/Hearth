@@ -3,17 +3,21 @@
 ## v0.3.0 (2026-12-07)
 
 Hearth's bundle moves to Eidolon 0.3, a small plugin: the guard pack is retired, no route wires
-hooks, and every door refuses a project that an older Eidolon wired until that wiring is out.
+hooks, and the picker and the installer refuse a project that an older Eidolon wired until that
+wiring is out.
 
 Bundles
 
-- Eidolon at v0.3.0 (d1cc6c8): the guard pack, its shell parser and the installer options
+- Eidolon at v0.3.0 (12f1ba6): the guard pack, its shell parser and the installer options
   `--guards`, `--unwire` and `--work-type` are removed; the installer refuses a folder whose settings
   still run the pack's hook files and prints the commands of the 0.2.0 installer that take them out
   (`skills/eidolon/docs/migrating-from-the-guard-pack.md`). Autopilot mode and the `skill-scout`
-  agent are gone, so the roster has 16 agent files.
-- Setup at v0.3.0 (d84a769): the hook rule and the README no longer name the guard pack or
-  `--guards`, and its copy of the interview loses the autopilot questions with Eidolon's.
+  agent are gone, so the roster has 16 agent files. Eidolon's review fixture
+  (`scripts/fixtures/seeded-defects/`) and `scripts/live-e2e.test.mjs`, which reads it, stay in the
+  Eidolon repository: Eidolon marks both `export-ignore`, and the bundle leaves them out.
+- Setup at v0.3.0 (0230112): the hook rule and the README no longer name the guard pack or
+  `--guards`, its copy of the interview loses the autopilot questions with Eidolon's, and the
+  first-run rule no longer says that the permission posture of an unattended run is always asked.
 
 Changed
 
@@ -29,10 +33,13 @@ Changed
 - After an install the picker names the migration note at its installed path, so a person with
   older wired projects learns the steps before an update there is refused.
 - `.claude-plugin/plugin.json` lists 16 agents (`skill-scout.md` left with Eidolon 0.3).
+- The skip pattern of `scripts/sync-bundles.mjs`, which `vendor-lock.json` records as `excluded`,
+  also names the two paths that Eidolon marks `export-ignore`.
 - `tests/guard-flags.test.mjs` is rewritten for the refusals: both flags through both doors, and a
-  project wired by the 0.2.0 guard pack through every door, with and without `--yes`, with nothing
-  written. `tests/install.test.mjs` checks that the bundle carries the starter guard and the
-  migration note and none of the pack's hook files.
+  project wired by the 0.2.0 guard pack through both doors that plan (`scripts/install.mjs` and the
+  picker), with and without `--yes`, with nothing written. `tests/install.test.mjs` checks that the
+  bundle carries the starter guard and the migration note, and none of the pack's hook files, the
+  review fixture or the tests that read it.
 
 Added
 

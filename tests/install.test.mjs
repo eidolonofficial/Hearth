@@ -32,6 +32,9 @@ test('shipped Eidolon carries the platform contract, the pipeline references, th
   assert.equal(existsSync(join(base, 'engine')), false);
   // Eidolon 0.3 retired the guard pack; its hook files must not come back with a re-sync.
   for (const path of ['hooks/guard-bash.mjs', 'hooks/guard-write.mjs', 'hooks/guard-dispatch.mjs']) assert.equal(existsSync(join(base, path)), false, path);
+  // Eidolon marks its review fixture and the tests that read it export-ignore: they stay in its repository.
+  for (const path of ['scripts/fixtures/seeded-defects', 'scripts/live-e2e.test.mjs']) assert.equal(existsSync(join(base, path)), false, path);
+  assert.ok(existsSync(join(base, 'scripts/live-e2e.mjs')) && existsSync(join(base, 'scripts/fixtures/tiny-app/package.json')), 'the harness and its proof fixture ship');
 });
 test('shipped Setup opens with the brain dump and carries evidence-based skill selection', () => {
   const s = readFileSync(join(root, 'skills/setup/SKILL.md'), 'utf8');

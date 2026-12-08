@@ -269,8 +269,13 @@ still runs the pack refused), these changed (done in Hearth v0.3.0):
   description were read against a preview of a project install and against the refusals.
 - The refusal text links to `docs/migrating-from-the-guard-pack.md` on the `main` branch of `eidolonofficial/eidolon`.
   The link works once that release is merged into Eidolon's `main`; ask the owner for that merge before step 10.
+- Eidolon marks its review fixture `scripts/fixtures/seeded-defects/` and `scripts/live-e2e.test.mjs` `export-ignore`,
+  so its installer and `git archive` leave them out. The `skip` pattern of `scripts/sync-bundles.mjs` names both, and
+  `tests/install.test.mjs` checks that neither is bundled.
 
 At every re-sync:
+- `git -C .ci-source/eidolon ls-files -- ':(attr:export-ignore)'` lists what Eidolon keeps out of its installs; every
+  path it prints belongs in the `skip` pattern of `scripts/sync-bundles.mjs`, or the bundle ships it.
 - `tests/merge-acceptance.test.mjs`: a project install leaves `.eidolon/backups` (lines 67 and 72) and prints
   `restart Claude Code` (line 54); its plan holds a `CLAUDE.md` block (lines 23 to 31). `drive()` answers a fixed list of
   prompts, so a new picker question stalls it for 30 seconds and fails.

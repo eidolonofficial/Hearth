@@ -145,8 +145,8 @@ Plugin route:
 - Hearth ships the author's two skills and no one else's code.
 - The plugin carries no hooks: `plugin.json` has no `hooks` key and the repository has no
   `hooks/hooks.json`, because Claude Code loads a plugin's hooks for everyone who installs it,
-  which would wire hooks for everyone. No door wires hooks: Eidolon 0.3 ships no guard pack, and a
-  folder that an older Eidolon wired is refused until that wiring is out
+  which would wire hooks for everyone. No door wires hooks: Eidolon 0.3 ships no guard pack, and the
+  operator door refuses a folder that an older Eidolon wired until that wiring is out
   (`skills/eidolon/docs/migrating-from-the-guard-pack.md`).
 - The plugin route is Claude Code's own install. Its copy is not previewed or lock-checked by
   Hearth; the preview, the lock check, replacement consent and backups belong to the operator door.

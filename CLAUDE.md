@@ -18,8 +18,8 @@ in this order:
 3. npm (`eidolon-hearth`) and git, which run the same picker.
 
 A project install wires no hooks, and no route wires any: Eidolon 0.3 ships no guard pack, and
-`--guards` and `--unwire` reach the bundled installer only to be refused by name. Every door
-refuses a folder that an older Eidolon wired until that wiring is out
+`--guards` and `--unwire` reach the bundled installer only to be refused by name. The picker and
+the installer refuse a folder that an older Eidolon wired until that wiring is out
 (`skills/eidolon/docs/migrating-from-the-guard-pack.md`). Keep the novice door and the operator
 door. Do not add a fourth route without a decision record in `docs/decisions/`.
 

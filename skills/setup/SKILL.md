@@ -23,7 +23,7 @@ reflect_back: under 10 lines, one line per filled field, in the person's words
 reflect_chips: ["That's it", Fix something, Add more]
 ```
 
-Rule: never re-ask a field the dump filled; a null field gets a proposed default the person confirms with one yes, and the permission posture of an unattended run is always asked.
+Rule: never re-ask a field the dump filled; a null field gets a proposed default the person confirms with one yes.
 Rule: "Fix something" asks one chip question per wrong line; "Add more" returns to the dump and re-extracts.
 Rule: "Skip" or "Ask me questions instead" goes straight to the four questions.
 

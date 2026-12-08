@@ -125,9 +125,10 @@ Eidolon 0.3 no longer ships the example guard pack, and `--guards` and `--unwire
 A project install of Eidolon 0.1, and one of Eidolon 0.2 made with `--guards`, still runs the
 pack's hook files from `.claude/settings.json`. Replacing the skill there would remove those files,
 and a hook entry written with `"onFailure": "block"` then blocks every shell, write and agent call
-it matches. So every door refuses such a project, and a folder given to `--home` that is wired the
-same way: it names the entries it found, prints the commands that take the wiring out, and writes
-nothing. The 0.2.0 installer is the last one that can unwire, and its npm package does not change.
+it matches. So the picker and `scripts/install.mjs`, the two doors that replace a project's skill,
+refuse such a project, and a folder given to `--home` that is wired the same way: they name the
+entries they found, print the commands that take the wiring out, and write nothing. The novice door
+and the plugin replace no project's skill. The 0.2.0 installer is the last one that can unwire, and its npm package does not change.
 From a terminal at the project root:
 
 ```

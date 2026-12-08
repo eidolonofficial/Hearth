@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pins = { eidolon: 'd1cc6c8213ac3a2b816b0c719b039669796337b3', setup: 'd84a769fe77229d55b2e87db3fd16623c1f6909a' };
+const pins = { eidolon: '12f1ba64f41d6df952132c976c47874fb66a6c19', setup: '0230112bab8fd2900d68c4fb087dfd7925e8cfc1' };
 // The source repos' own root .gitignore stays out: npm renames .gitignore to .npmignore inside a published package, so a locked copy could never match there.
-const skip = /^(?:\.git|\.github|\.claude|\.eidolon)(?:\/|$)|^\.gitignore$/;
+// The last two paths are the ones Eidolon marks export-ignore (its review fixture and the tests that read it), which its own
+// installer and git archive leave out too.
+const skip = /^(?:\.git|\.github|\.claude|\.eidolon)(?:\/|$)|^\.gitignore$|^scripts\/fixtures\/seeded-defects\/|^scripts\/live-e2e\.test\.mjs$/;
 const lock = { sources: pins, excluded: skip.source, files: {} };
 // The pattern above is anchored at the root and is recorded in the lock, so it stays as it is. Below the root the same kind of
 // name breaks installs: the bundled installer leaves these entries out at any depth (SKIP in skills/eidolon/scripts/install.mjs),

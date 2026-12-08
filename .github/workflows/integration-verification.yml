@@ -24,13 +24,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: eidolonofficial/eidolon
-          ref: d1cc6c8213ac3a2b816b0c719b039669796337b3
+          ref: 12f1ba64f41d6df952132c976c47874fb66a6c19
           path: .ci-source/eidolon
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: eidolonofficial/eidolon-setup
-          ref: d84a769fe77229d55b2e87db3fd16623c1f6909a
+          ref: 0230112bab8fd2900d68c4fb087dfd7925e8cfc1
           path: .ci-source/setup
           persist-credentials: false
       - name: Verify the committed distribution without rewriting it
