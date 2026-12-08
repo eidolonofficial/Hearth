@@ -1,6 +1,6 @@
 {
   "name": "eidolon-hearth",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Installs the Eidolon and Setup skills for Claude Code: previews every write, applies only the plan you approved, keeps backups, verifies the bundled files against a lock. Run npx eidolon-hearth for user skills, or npx eidolon-hearth . to put them in one project. A project install wires no hooks, and a project that an older Eidolon wired is refused with the steps that take that wiring out.",
   "license": "MIT",
   "type": "module",

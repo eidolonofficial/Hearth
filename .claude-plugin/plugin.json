@@ -1,6 +1,6 @@
 {
   "name": "eidolon",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Setup and Eidolon, two skills for Claude Code, with the agents and the workflow that Eidolon ships. Setup asks a few short questions at the start of a session and keeps notes for you. Eidolon reads a project and writes the files Claude Code needs to work well in it. The plugin adds no hooks and changes no settings.",
   "author": {
     "name": "eidolonofficial"
