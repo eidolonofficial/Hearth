@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +134,19 @@ test('welcome.mjs yes to the update runs the update command and installs nothing
   assert.notEqual(r.status, 0);
   assert.match(r.stdout + r.stderr, /did not start|did not finish/);
   assert.match(r.stdout + r.stderr, /https:\/\/example\.invalid\/r\/v99\.0\.0/);
+  assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
+});
+// Red before the fix on Windows: with no npm_execpath the update ran npm.cmd through a shell (Node's DEP0190
+// warning), and cmd.exe cut the command at the & of this folder name and tried to run what followed.
+test('welcome.mjs yes to the update with no npm_execpath starts npm without a shell, arguments intact', async t => {
+  const api = await serve(t);
+  const home = join(temp(t), 'a&b');
+  mkdirSync(home);
+  const r = await runNode(env(api, { ...cacheIn(home), npm_execpath: undefined, HEARTH_UPDATE_COMMAND: undefined, npm_config_offline: 'true' }),
+    [[/Update now\?/, 'yes\n']], '--home', home);
+  assert.notEqual(r.status, 0, 'offline, the newer version cannot be fetched');
+  assert.match(r.stdout + r.stderr, /did not finish/);
+  assert.doesNotMatch(r.stdout + r.stderr, /DEP0190|is not recognized/);
   assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
 });
 test('the check is off: no network, no question', async t => {

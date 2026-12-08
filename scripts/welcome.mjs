@@ -44,11 +44,13 @@ async function updated(rl, result) {
   console.log('Release: ' + result.url);
   if (yes) return false;
   if ((await rl.question('Update now? Type yes to run the newer version, or press Enter to continue with this copy: ')).trim() !== 'yes') return false;
-  const npm = process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : [process.platform === 'win32' ? 'npm.cmd' : 'npm'];
+  // npm_execpath is set when npm or npx started this copy. Without it, npm on Windows is npm.cmd, which only a shell
+  // starts, and the shell would read & | < > ^ in a folder name as its own syntax. So run the npm-cli.js that Node puts
+  // beside node.exe, and never a shell: each argument reaches npm as it was given.
+  const npmCli = process.env.npm_execpath || (process.platform === 'win32' ? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js') : '');
+  const npm = npmCli ? [process.execPath, npmCli] : ['npm'];
   const command = process.env.HEARTH_UPDATE_COMMAND ? JSON.parse(process.env.HEARTH_UPDATE_COMMAND) : [...npm, 'exec', '--yes', '--', 'eidolon-hearth@' + result.latest];
-  const viaCmd = command[0].endsWith('.cmd');
-  const quote = a => (viaCmd && /\s/.test(a) ? '"' + a + '"' : a);
-  const r = spawnSync(quote(command[0]), [...command.slice(1), ...args].map(quote), { stdio: 'inherit', shell: viaCmd });
+  const r = spawnSync(command[0], [...command.slice(1), ...args], { stdio: 'inherit' });
   if (r.error || r.status !== 0) throw Error('The newer version did not ' + (r.error ? 'start' : 'finish') + ' (' + (r.error ? r.error.message : 'exit code ' + r.status) + '). Download it from ' + result.url + '. Nothing was installed by this copy.');
   return true;
 }

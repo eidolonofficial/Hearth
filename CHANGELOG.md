@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The picker's update offer (`scripts/welcome.mjs`) starts npm without a shell. Started outside npm on
+  Windows, it ran `npm.cmd` through cmd.exe: Node printed its DEP0190 warning, and a `&` in a folder name
+  cut the command, so cmd.exe tried to run the rest of the name as a program. It now runs the
+  `npm-cli.js` that Node keeps beside `node.exe`, and every argument reaches npm as given. Test:
+  `tests/update-notice.test.mjs`, red before the change on Windows.
+
 ## v0.3.0 (2026-12-07)
 
 Hearth's bundle moves to Eidolon 0.3, a small plugin: the guard pack is retired, no route wires
