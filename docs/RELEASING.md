@@ -186,10 +186,16 @@ Check: before the `npm pack` line, every line of `git status` starts with `!!` (
 or `scripts/`. npm packs the files on disk, and a stray file under `skills/` makes the lock check refuse every install.
 From the tarball, `--version` prints `X.Y.Z` and the install line prints a preview with `"dryRun": true`: that line runs
 the lock check on the packed bytes. `Locked source file is missing` or `Bundled file differs` means the pack and the
-lock disagree: do not publish. After the publish, the same install line runs the lock check against what npm
-serves, and must print the same preview. If it does not, the version is already public and cannot be replaced: run
-`npm deprecate eidolon-hearth@X.Y.Z "do not use"`, and fix forward with a new version. The last line prints `X.Y.Z` twice;
-npx runs in an empty folder so that it cannot answer from the repository's files.
+lock disagree: do not publish. `npm publish` can ask for a sign-in in the browser; if its link expires before it is
+approved, npm fails with `E404` on `/-/v1/done` and publishes nothing, so run `npm publish && git checkout main` again.
+After the publish, the same install line runs the lock check against what npm serves, and must print the same preview.
+If it does not, the version is already public and cannot be replaced: run
+`npm deprecate eidolon-hearth@X.Y.Z "do not use"`, and fix forward with a new version. An install that finds no such
+version is not that failure. For a few minutes after `+ eidolon-hearth@X.Y.Z`, npm says that the package is being
+processed; `npm install`, `npx` and `npm view` of `X.Y.Z` answer `ETARGET` or `404`, and
+`npm view eidolon-hearth version` still prints the version before. Wait, then run the last three lines again, and judge
+only an install that ran. The last line prints `X.Y.Z` twice; npx runs in an empty folder so that it cannot answer from
+the repository's files.
 
 ## 11. Create the GitHub release with the zip
 Put the changelog section and the line `SHA-256 of Hearth-vX.Y.Z.zip: HASH` into `dist/notes.md`. The release starts as a
