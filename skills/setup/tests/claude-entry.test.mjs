@@ -20,7 +20,7 @@ test('CLAUDE.md reference paths resolve in the shipped repository', () => {
 // target project and paths owned by Eidolon (named in interview.md and session-workflow.md).
 const RUNTIME_OR_EIDOLON = new Set([
   'docs/fixes', 'docs/insights', 'docs/memory-index.json',
-  '.claude/session.yaml', '.claude/skills/', '.claude/skills/setup', '.claude/autopilot/<slug>.md',
+  '.claude/session.yaml', '.claude/skills/', '.claude/skills/setup',
   'references/persona-template.md', 'references/security-policy.md',
 ]);
 test('every backticked references/docs/.claude path resolves or is allowlisted', async () => {

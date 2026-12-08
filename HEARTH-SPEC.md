@@ -6,7 +6,8 @@ Status: shipped as described, 2026-10-13. Section numbers are kept from the firs
 spec so older references still resolve. Sections 8 to 11 and 14 were removed in the
 2026-10-13 re-cut, and section 16 went with them. Updated 2026-12-01 for the plugin
 route and for a project install that wires no hooks (`docs/decisions/2026-12-01-plugin-first-no-default-hooks.md`);
-it describes Hearth v0.2.0, which bundles Eidolon 0.2.0.
+updated 2026-12-07 for Eidolon 0.3, which retired the guard pack with `--guards` and `--unwire`
+(`docs/decisions/2026-12-07-v0.3-no-guard-flags.md`). It describes Hearth v0.3.0, which bundles Eidolon 0.3.0.
 
 ---
 
@@ -25,8 +26,8 @@ Everyday people running their own business, who are not confident with
 computers and would stop at "open PowerShell and paste this command." Hearth is
 built so that person is never lost and never made to feel small.
 
-A second, smaller group is operators who want the skills in one project, or the
-example guard pack. They get their own door. A third group already lives inside
+A second, smaller group is operators who want the skills in one project. They get
+their own door. A third group already lives inside
 Claude Code and installs from its plugin menu.
 
 ## 3. The voice
@@ -74,7 +75,7 @@ macos/
   Operator Setup.command     macOS operator door. Checks for Node 22, runs scripts/welcome.mjs with its arguments.
   READ ME FIRST.txt          Printable guide, macOS version.
 scripts/
-  welcome.mjs                Operator picker: project folder, preview, yes, apply. Takes --guards and --unwire.
+  welcome.mjs                Operator picker: project folder, preview, yes, apply.
   install.mjs                Claude-only wrapper over the bundled Eidolon installer.
   sync-bundles.mjs           Regenerates skills/ from the commits pinned in the script and writes vendor-lock.json.
   build-zip.mjs              Maintainer tool: builds the release zip from a tag.
@@ -114,18 +115,21 @@ Novice door:
 Operator door:
 
 1. Check that `node` exists and is version 22 or newer. If not, print where to get it and stop.
-2. Refuse an option the picker does not know, by name. Refuse `--guards` and `--unwire` when
-   the bundled Eidolon is older than 0.2, naming the bundled version, before anything is planned.
+2. Refuse an option the picker does not know, by name. `--guards` and `--unwire` left with the
+   guard pack in Eidolon 0.3: the picker hands them to the bundled installer, which refuses each
+   by name and prints the steps that take an old wiring out.
 3. Ask for a project folder. Blank means user skills only.
-4. Check every bundled file against `vendor-lock.json`, then run a preview. If a skill
-   exists and differs, ask for `replace` and explain the backup.
-5. Print `Proposed locations:` and every path, with the text to be written, the settings
-   diff, or the replace lists (added, changed, removed) under it, then every note the
+4. Check every bundled file against `vendor-lock.json`, then run a preview. A folder that still
+   runs the guard pack of Eidolon 0.1 or 0.2 is refused here, with the entries found and the
+   steps that take them out, and nothing is written. If a skill exists and differs, ask for
+   `replace` and explain the backup.
+5. Print `Proposed locations:` and every path, with the text to be written or the
+   replace lists (added, changed, removed) under it, then every note the
    installer returns. A plan with nothing in it ends here: the notes, and nothing written.
 6. Require the literal `yes`. Apply the same plan that was previewed.
 7. Print the verified file count, the backup receipt path, the notes, and the next step:
-   restart Claude Code. A project install wires no hooks; with `--guards` the example guard
-   pack is wired and runs from the next session; `--unwire` takes it out.
+   restart Claude Code. A project install wires no hooks. Then the installed path of the migration
+   note, for projects that an older Eidolon wired.
 
 Plugin route:
 
@@ -141,7 +145,9 @@ Plugin route:
 - Hearth ships the author's two skills and no one else's code.
 - The plugin carries no hooks: `plugin.json` has no `hooks` key and the repository has no
   `hooks/hooks.json`, because Claude Code loads a plugin's hooks for everyone who installs it,
-  which would wire hooks without the opt-in. Hooks come only from `--guards`, on request.
+  which would wire hooks for everyone. No door wires hooks: Eidolon 0.3 ships no guard pack, and the
+  operator door refuses a folder that an older Eidolon wired until that wiring is out
+  (`skills/eidolon/docs/migrating-from-the-guard-pack.md`).
 - The plugin route is Claude Code's own install. Its copy is not previewed or lock-checked by
   Hearth; the preview, the lock check, replacement consent and backups belong to the operator door.
 - The novice door writes only under `.claude/skills` in the chosen home folder.

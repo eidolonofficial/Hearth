@@ -1,6 +1,6 @@
 {
   "name": "eidolon",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Setup and Eidolon, two skills for Claude Code, with the agents and the workflow that Eidolon ships. Setup asks a few short questions at the start of a session and keeps notes for you. Eidolon reads a project and writes the files Claude Code needs to work well in it. The plugin adds no hooks and changes no settings.",
   "author": {
     "name": "eidolonofficial"
@@ -20,7 +20,6 @@
     "./skills/eidolon/agents/security-blue.md",
     "./skills/eidolon/agents/security-red.md",
     "./skills/eidolon/agents/skill-author.md",
-    "./skills/eidolon/agents/skill-scout.md",
     "./skills/eidolon/agents/sprint-architect.md",
     "./skills/eidolon/agents/tech-lead-architect.md",
     "./skills/eidolon/agents/trust-safety-architect.md",

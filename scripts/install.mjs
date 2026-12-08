@@ -1,25 +1,8 @@
 // Claude Code only. Preview first; apply exactly the plan that was reviewed.
-import {readFileSync} from 'node:fs';
 import {dirname,resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {planInstall,applyPlan} from '../skills/eidolon/scripts/install.mjs';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-// The bundled Eidolon's version is the first "## vX.Y.Z" heading of its CHANGELOG.md, the way the skill reads its own (null when there is none).
-export function bundledEidolonVersion(changelog) {
-  try { changelog??=readFileSync(join(ROOT,'skills/eidolon/CHANGELOG.md'),'utf8'); } catch { return null; }
-  return /^## v(\d+\.\d+\.\d+)/m.exec(changelog)?.[1]??null;
-}
-// wireHooks and unwire exist from Eidolon 0.2.0. An older planInstall ignores keys it does not know, so unwire:true would install, not unwire.
-export function guardFlagsSupported(version=bundledEidolonVersion()) {
-  const [major,minor]=(/^(\d+)\.(\d+)\.\d+$/.exec(version??'')??[]).slice(1).map(Number);
-  return major>0||minor>=2;
-}
-export function assertGuardFlags(options={},version) {
-  const asked=[options.wireHooks&&'--guards',options.unwire&&'--unwire'].filter(Boolean);
-  if(!asked.length) return; // a plain install never reads the bundled CHANGELOG
-  if(version===undefined) version=bundledEidolonVersion();
-  if(!guardFlagsSupported(version)) throw Error(asked.join(' and ')+' cannot be used yet: this Hearth bundles '+(version?'Eidolon '+version:'an Eidolon whose version could not be read')+', and --guards and --unwire arrive with Eidolon 0.2. Nothing was planned and nothing was written.');
-}
 // Under each path: the text a plan will write, the settings diff, the files a replacement adds, changes and removes, or a note. A preview may hold none of them.
 export function showPlan(plan,previews,log=console.log) {
   for(const item of plan.items) {
@@ -32,10 +15,9 @@ export function showPlan(plan,previews,log=console.log) {
 }
 // Every bundled file is checked against vendor-lock.json before a plan exists; a mismatch stops here.
 export function prepareHearth(options={}) {
-  assertGuardFlags(options);
-  // A project install wires no hooks unless --guards asks. Said outright, not left to the bundled installer's default:
-  // Eidolon before 0.2 wired hooks on every project install.
-  return planInstall({...options,wireHooks:!!options.wireHooks,lock:join(ROOT,'vendor-lock.json'),sources:[{name:'eidolon',source:join(ROOT,'skills/eidolon')},{name:'setup',source:join(ROOT,'skills/setup')}]});
+  // --guards and --unwire arrive here as wireHooks and unwire. The bundled installer (Eidolon 0.3) refuses each by name with the
+  // steps that take an old wiring out, and refuses a folder that still runs the retired guard pack, before anything is planned.
+  return planInstall({...options,lock:join(ROOT,'vendor-lock.json'),sources:[{name:'eidolon',source:join(ROOT,'skills/eidolon')},{name:'setup',source:join(ROOT,'skills/setup')}]});
 }
 export function applyHearth(plan,options={}) {
   const result=applyPlan(plan,options);
@@ -63,10 +45,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
         const value=args[++i]; if(!value||value.startsWith('--')) throw Error('Missing option value');
         options[flag==='--expect-plan'?'expectedPlan':flag.slice(2)]=value;
       } else if(flag==='--help') {
-        console.log('node scripts/install.mjs [--project PATH [--guards | --unwire] | --home PATH] [--yes --expect-plan DIGEST] [--replace]\nDefault: preview only. Installs for Claude Code. A home install copies skills; a project install copies skills and writes a CLAUDE.md block, a .gitignore block and, with Eidolon 0.2 bundled, a stub manifest. It wires no hooks.\n--guards (with --project) adds the example guard pack; --unwire (with --project) takes it out. Both need a bundled Eidolon 0.2 or later and are refused before anything is planned otherwise.\n--yes applies only the previewed plan: pass the planDigest the preview prints as --expect-plan, or the install is refused.'); process.exit(0);
+        console.log('node scripts/install.mjs [--project PATH | --home PATH] [--yes --expect-plan DIGEST] [--replace]\nDefault: preview only. Installs for Claude Code. A home install copies skills; a project install copies skills and writes a CLAUDE.md block, a .gitignore block and a stub manifest. It wires no hooks and never writes .claude/settings.json.\nA folder that still runs the guard pack of Eidolon 0.1 or 0.2 is refused, with the steps that take that wiring out (skills/eidolon/docs/migrating-from-the-guard-pack.md). --guards and --unwire left with the guard pack in Eidolon 0.3 and are refused by name.\n--yes applies only the previewed plan: pass the planDigest the preview prints as --expect-plan, or the install is refused.'); process.exit(0);
       } else throw Error('Unknown option: '+flag);
     }
-    assertGuardFlags(options);
     if(options.project&&options.home) throw Error('Choose project or home, not both');
     if(!options.dryRun&&!options.expectedPlan) throw Error('--yes needs --expect-plan so that exactly the previewed plan is applied; preview first and pass its planDigest');
     const result=installHearth(options);

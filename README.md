@@ -27,8 +27,8 @@ claude plugin install eidolon --marketplace eidolonofficial/Hearth
 ```
 
 Claude Code fetches the plugin from this repository and keeps a copy. It adds the two skills,
-and, from the release that bundles Eidolon 0.2, the specialist agents and the build workflow that
-Eidolon ships (the agents are named like `eidolon:verifier`), and nothing else: the plugin has no hooks and changes no settings.
+the specialist agents and the build workflow that Eidolon ships (the agents are named like
+`eidolon:verifier`), and nothing else: the plugin has no hooks and changes no settings.
 Claude Code does the copying, so Hearth's own preview, lock check and backups (routes 2 and 3)
 do not apply here. The plugin writes nothing into your projects; Eidolon does that when you ask it to.
 
@@ -68,8 +68,7 @@ to turn the check off.
 
 ### The operator door
 
-Use this if you want the skills in one project, or the example guard pack. It needs Node 22
-or newer.
+Use this if you want the skills in one project. It needs Node 22 or newer.
 
 - Windows: double-click `Operator Setup.cmd`.
 - macOS: open `macos/Operator Setup.command`. Status: run on GitHub's macOS runner on 2026-10-13;
@@ -77,8 +76,8 @@ or newer.
 - Any terminal: `node scripts/welcome.mjs`.
 
 From a terminal, both starters pass their arguments on, for example
-`"Operator Setup.cmd" C:\work\app --guards` in Command Prompt, or
-`& ".\Operator Setup.cmd" C:\work\app --guards` in PowerShell. The macOS starter runs from the Hearth folder, so give
+`"Operator Setup.cmd" C:\work\app` in Command Prompt, or
+`& ".\Operator Setup.cmd" C:\work\app` in PowerShell. The macOS starter runs from the Hearth folder, so give
 it a project as a full path: a dot there means the Hearth folder.
 
 The picker is described under route 3.
@@ -97,13 +96,14 @@ for a day; `EIDOLON_UPDATE_CHECK=0` turns it off). If a newer one exists it asks
 and Enter continues with this copy. Then it asks for a project folder. Blank means user skills
 only. Flags: `--yes` applies without the typed answers (an existing copy is replaced, with a
 backup, and the update question is skipped), `--home <path>` swaps your user folder (tests),
-`--guards` and `--unwire` are described below, `--version` prints the version. Any other option
-is refused by name before anything is planned. Inside a Claude Code session, the Eidolon skill
+`--version` prints the version. Any other option is refused by name before anything is planned.
+`--guards` and `--unwire` left with the guard pack in Eidolon 0.3: the bundled installer refuses
+each by name and prints the steps under "A project that Eidolon 0.1 or 0.2 wired". Inside a Claude Code session, the Eidolon skill
 runs the same check at its start and asks you before it runs `npx -y eidolon-hearth@latest --yes`.
 
 Before it plans, it checks every bundled file against `vendor-lock.json` and stops on a
 mismatch. It shows every path it will write under "Proposed locations:", with the text it
-will add, the settings diff, or the files a replacement adds, changes and removes, and
+will add or the files a replacement adds, changes and removes, and
 every note the installer has. It writes only after you type `yes`. Then it prints the
 verified file count, the path of the backup receipt, and the next step.
 
@@ -119,31 +119,37 @@ change to `.claude/settings.json`:
 Restart Claude Code in the project to pick up the skills. A skill that is already installed
 and identical to the bundled one is left as it is and needs no `replace`.
 
-### The example guard pack: `--guards` and `--unwire`
+### A project that Eidolon 0.1 or 0.2 wired
 
-Hooks are an opt-in. The example guard pack is frozen at Eidolon 0.2.0: it keeps working and
-gets no new checks, and the spellings known to pass it are listed in the bundled
-`skills/eidolon/hooks/README.md`, under "Known gaps". For isolation, use Claude Code's sandbox
-mode or a container, permission deny rules and git. `--guards` with a project adds the pack:
-hook handlers and a permission deny floor go into `.claude/settings.json`, and
-`.eidolon/policy-manifest.json` records what was wired. The hooks run Node, so keep Node installed for that project. They are
-active in the next session. `--unwire` takes that wiring out again: it removes what the policy
-manifest lists and nothing else; your own settings, the skill and the two marked sections stay.
+Eidolon 0.3 no longer ships the example guard pack, and `--guards` and `--unwire` left with it.
+A project install of Eidolon 0.1, and one of Eidolon 0.2 made with `--guards`, still runs the
+pack's hook files from `.claude/settings.json`. Replacing the skill there would remove those files,
+and a hook entry written with `"onFailure": "block"` then blocks every shell, write and agent call
+it matches. So the picker and `scripts/install.mjs`, the two doors that replace a project's skill,
+refuse such a project, and a folder given to `--home` that is wired the same way: they name the
+entries they found, print the commands that take the wiring out, and write nothing. The novice door
+and the plugin replace no project's skill. The 0.2.0 installer is the last one that can unwire, and its npm package does not change.
+From a terminal at the project root:
 
 ```
-npx eidolon-hearth . --guards
-npx eidolon-hearth . --unwire
+EIDOLON_UPDATE_CHECK=0 npx -y eidolon-hearth@0.2.0 . --unwire
 ```
 
-Both flags need a copy of Hearth that bundles Eidolon 0.2 or later. An older copy refuses them
-by name, before anything is planned, and writes nothing.
+In PowerShell, `$env:EIDOLON_UPDATE_CHECK = '0'; npx -y eidolon-hearth@0.2.0 . --unwire`. The
+variable stops the 0.2.0 picker from offering a newer version, which has no `--unwire`. Then run
+this install again. Every step, and the recovery for a project that is already blocked, is in the
+bundled `skills/eidolon/docs/migrating-from-the-guard-pack.md`.
+
+For rules of your own, the bundled `skills/eidolon/references/hook-generation.md` shows a
+permission rule, a hookify rule and a copy of `hooks/starter-guard.mjs`. For isolation, use
+Claude Code's sandbox mode or a container, permission deny rules and git.
 
 If a skill already exists and differs, you must type `replace` to review a replacement plan.
 Old files are kept under `.eidolon/backups/<id>/` in the target folder, with a
 `receipt.json`. Nothing is deleted. A plan that changed after you reviewed it is
 refused, and a failed install is never reported as a success.
 
-For scripts, `node scripts/install.mjs [--project PATH [--guards | --unwire] | --home PATH] [--yes --expect-plan DIGEST] [--replace]`
+For scripts, `node scripts/install.mjs [--project PATH | --home PATH] [--yes --expect-plan DIGEST] [--replace]`
 previews by default. The preview prints a `planDigest`; `--yes` is refused unless `--expect-plan`
 carries that digest, so only the previewed plan is applied.
 
@@ -161,8 +167,9 @@ carries that digest, so only the previewed plan is applied.
 - Plugin: `claude plugin uninstall eidolon@hearth`, then `claude plugin marketplace remove hearth`.
 - User skills (zip or npm): delete `.claude/skills/eidolon` and `.claude/skills/setup` in your user
   folder. A copy that Hearth saved is in `.claude/skills/.hearth-backups` or `.eidolon/backups`.
-- A project install: first take wired hooks out, before you delete anything, with
-  `npx eidolon-hearth@latest . --unwire`. That needs a Hearth that bundles Eidolon 0.2 or later.
+- A project install: if Eidolon 0.1 or 0.2 wired it (an install of 0.3 wires nothing), first take
+  the hooks out, before you delete anything, with the 0.2.0 installer:
+  `EIDOLON_UPDATE_CHECK=0 npx -y eidolon-hearth@0.2.0 . --unwire` (the PowerShell form is above).
   It also takes out the hooks that a project install from an earlier Hearth wired (Eidolon 0.1.x
   wired them without `--guards`), and it leaves `effortLevel`, `maxEffortLevel` and
   `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, which those versions set, with a note: delete the

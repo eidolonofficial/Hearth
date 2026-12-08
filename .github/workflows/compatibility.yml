@@ -20,13 +20,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: eidolonofficial/eidolon
-          ref: 52797b08d8eeec7305d96acfc937e10601e89980
+          ref: 12f1ba64f41d6df952132c976c47874fb66a6c19
           path: .ci-source/eidolon
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: eidolonofficial/eidolon-setup
-          ref: d1f7a31a171a17460119ca82e44382e50f4a08ad
+          ref: 0230112bab8fd2900d68c4fb087dfd7925e8cfc1
           path: .ci-source/setup
           persist-credentials: false
       - name: Check committed bundles against reviewed source commits

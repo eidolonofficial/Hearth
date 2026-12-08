@@ -4,16 +4,17 @@
 //   eidolon-hearth <project>    the skills in that project (. for the current folder). A project install wires no hooks.
 //   --yes        no typed answers: an existing copy is replaced (a backup is kept) and the update question is skipped
 //   --home PATH  use PATH in place of the user folder (tests)
-//   --guards     with a project: also add the example guard pack (needs Eidolon 0.2 or later in this copy)
-//   --unwire     with a project: take the guard pack out of an existing install (needs Eidolon 0.2 or later in this copy)
 //   --version    print the version and stop
+// A folder that still runs the guard pack of Eidolon 0.1 or 0.2 is refused by the bundled installer, with the steps that take
+// that wiring out. --guards and --unwire left with the pack in Eidolon 0.3: they reach the bundled installer, which refuses each by name.
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { homedir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { prepareHearth, applyHearth, assertGuardFlags, showPlan } from './install.mjs';
+import { prepareHearth, applyHearth, showPlan } from './install.mjs';
 import { checkForUpdate } from '../skills/eidolon/scripts/check-updates.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,11 +28,10 @@ const home = homeAt >= 0 ? args[homeAt + 1] : undefined;
 const isHomeValue = i => homeAt >= 0 && i === homeAt + 1;
 const positional = args.filter((a, i) => !a.startsWith('-') && !isHomeValue(i));
 // An option this picker does not know would otherwise be dropped without a word, and the install would run without it.
+// --guards and --unwire pass this check only to reach the bundled refusal, which prints the steps a wired project needs.
 const stray = args.find((a, i) => a.startsWith('-') && !isHomeValue(i) && !['--yes', '--home', '--guards', '--unwire', '--version'].includes(a));
-if (stray) { console.error('Unknown option: ' + stray + '. The options are --yes, --home PATH, --guards, --unwire and --version. Nothing was installed.'); process.exit(1); }
+if (stray) { console.error('Unknown option: ' + stray + '. The options are --yes, --home PATH and --version. Nothing was installed.'); process.exit(1); }
 if (args.includes('--version')) { console.log(VERSION); process.exit(0); }
-// Refused here, before the update check, the questions and any plan: an older bundled Eidolon would ignore --unwire and install.
-try { assertGuardFlags({ wireHooks: guards, unwire }); } catch (e) { console.error(e.message); process.exit(1); }
 const wiring = { ...(guards && { wireHooks: true }), ...(unwire && { unwire: true }) };
 const printNotes = result => { for (const note of result.notes ?? []) console.log('NOTE: ' + note); };
 
@@ -64,8 +64,7 @@ try {
   const project = given !== undefined ? (given === '.' ? process.cwd() : given)
     : yes ? undefined : ((await rl.question('Project folder (leave blank for user skills only): ')).trim() || undefined);
   if (given !== undefined) console.log('Project folder: ' + project);
-  // --unwire never replaces a skill, and the bundled installer refuses it together with replace.
-  let replace = yes && !unwire, plan, preview;
+  let replace = yes, plan, preview;
   try { plan = prepareHearth({ project, home, replace, ...wiring }); preview = applyHearth(plan, { dryRun: true, replace }); }
   catch (e) {
     if (!e.message.includes('Skill already exists') || yes) throw e;
@@ -85,12 +84,10 @@ try {
     console.log('Backup receipt: ' + (result.backups ? join(result.backups, 'receipt.json') : 'none, nothing was replaced'));
     printNotes(result);
     console.log(!project
-      ? 'Next: open Claude Code and type /eidolon or /setup. Choose a project folder next time to put the skills in one project; --guards then adds the example guard pack.'
-      : unwire
-        ? 'Next: restart Claude Code in that project. The example guard pack is out; the skills and the two blocks stay.'
-        : 'Next: restart Claude Code in that project, then type /eidolon or /setup. ' + (guards
-          ? 'The example guard pack is wired and runs from the next session.'
-          : 'A project install wires no hooks; run this again with --guards to add the example guard pack.'));
+      ? 'Next: open Claude Code and type /eidolon or /setup. Choose a project folder next time to put the skills in one project.'
+      : 'Next: restart Claude Code in that project, then type /eidolon or /setup. A project install wires no hooks.');
+    // Other projects may still run the retired guard pack; the installer refuses them, and this names the steps up front.
+    console.log('Hooks that Eidolon 0.1 or 0.2 wired into a project stay until you take them out. The steps: ' + join(project ?? home ?? homedir(), '.claude', 'skills', 'eidolon', 'docs', 'migrating-from-the-guard-pack.md'));
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; }
 finally { rl.close(); }
