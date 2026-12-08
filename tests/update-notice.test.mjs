@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,6 +147,30 @@ test('welcome.mjs yes to the update with no npm_execpath starts npm without a sh
   assert.notEqual(r.status, 0, 'offline, the newer version cannot be fetched');
   assert.match(r.stdout + r.stderr, /did not finish/);
   assert.doesNotMatch(r.stdout + r.stderr, /DEP0190|is not recognized/);
+  // npm's own error, offline: ETARGET with a cached packument that lacks 99.0.0, ENOTCACHED with none.
+  assert.match(r.stdout + r.stderr, /npm error code (ETARGET|ENOTCACHED)/, 'npm itself ran');
+  assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
+});
+// Red before the fix: a node.exe with no npm beside it (a copy here) ran an npm-cli.js that does not exist. npm.cmd finds
+// its npm-cli.js in its own folder, so the picker looks in each folder on PATH too, and with none it says so first.
+test('welcome.mjs yes to the update with no npm beside node.exe finds npm on PATH, or says it cannot start', { skip: !windows && 'runs on Windows' }, async t => {
+  const api = await serve(t);
+  const node = join(temp(t), 'node.exe');
+  copyFileSync(process.execPath, node);
+  const onlyPath = (home, path) => {
+    const e = env(api, { ...cacheIn(home), npm_execpath: undefined, HEARTH_UPDATE_COMMAND: undefined, npm_config_offline: 'true' });
+    for (const k of Object.keys(e)) if (k.toUpperCase() === 'PATH') delete e[k];
+    return { ...e, PATH: path };
+  };
+  let home = temp(t);
+  let r = await run(node, [picker, '--home', home], onlyPath(home, dirname(process.execPath)), [[/Update now\?/, 'yes\n']]);
+  assert.match(r.stdout + r.stderr, /npm error code (ETARGET|ENOTCACHED)/, 'npm ran, found through PATH');
+  assert.match(r.stdout + r.stderr, /did not finish/);
+  home = temp(t);
+  r = await run(node, [picker, '--home', home], onlyPath(home, dirname(node)), [[/Update now\?/, 'yes\n']]);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /did not start \(no npm-cli\.js beside node\.exe or in a folder on PATH\)/);
+  assert.match(r.stdout + r.stderr, /https:\/\/example\.invalid\/r\/v99\.0\.0/);
   assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
 });
 test('the check is off: no network, no question', async t => {

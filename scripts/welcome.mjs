@@ -10,8 +10,8 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { homedir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { join, dirname, resolve, delimiter } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { prepareHearth, applyHearth, showPlan } from './install.mjs';
@@ -45,11 +45,14 @@ async function updated(rl, result) {
   if (yes) return false;
   if ((await rl.question('Update now? Type yes to run the newer version, or press Enter to continue with this copy: ')).trim() !== 'yes') return false;
   // npm_execpath is set when npm or npx started this copy. Without it, npm on Windows is npm.cmd, which only a shell
-  // starts, and the shell would read & | < > ^ in a folder name as its own syntax. So run the npm-cli.js that Node puts
-  // beside node.exe, and never a shell: each argument reaches npm as it was given.
-  const npmCli = process.env.npm_execpath || (process.platform === 'win32' ? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js') : '');
-  const npm = npmCli ? [process.execPath, npmCli] : ['npm'];
-  const command = process.env.HEARTH_UPDATE_COMMAND ? JSON.parse(process.env.HEARTH_UPDATE_COMMAND) : [...npm, 'exec', '--yes', '--', 'eidolon-hearth@' + result.latest];
+  // starts, and the shell would read & | < > ^ in a folder name as its own syntax. So run the npm-cli.js that npm.cmd
+  // runs, from the folder of node.exe or of a folder on PATH, and never a shell: each argument reaches npm as given.
+  const win = process.platform === 'win32';
+  const npmCli = process.env.npm_execpath || (win ? [dirname(process.execPath), ...(process.env.PATH || '').split(delimiter)].filter(Boolean)
+    .map(dir => join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js')).find(file => existsSync(file)) : '');
+  const npm = npmCli ? [process.execPath, npmCli] : win ? null : ['npm'];
+  const command = process.env.HEARTH_UPDATE_COMMAND ? JSON.parse(process.env.HEARTH_UPDATE_COMMAND) : npm && [...npm, 'exec', '--yes', '--', 'eidolon-hearth@' + result.latest];
+  if (!command) throw Error('The newer version did not start (no npm-cli.js beside node.exe or in a folder on PATH). Download it from ' + result.url + '. Nothing was installed by this copy.');
   const r = spawnSync(command[0], [...command.slice(1), ...args], { stdio: 'inherit' });
   if (r.error || r.status !== 0) throw Error('The newer version did not ' + (r.error ? 'start' : 'finish') + ' (' + (r.error ? r.error.message : 'exit code ' + r.status) + '). Download it from ' + result.url + '. Nothing was installed by this copy.');
   return true;
