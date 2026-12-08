@@ -147,8 +147,9 @@ test('welcome.mjs yes to the update with no npm_execpath starts npm without a sh
   assert.notEqual(r.status, 0, 'offline, the newer version cannot be fetched');
   assert.match(r.stdout + r.stderr, /did not finish/);
   assert.doesNotMatch(r.stdout + r.stderr, /DEP0190|is not recognized/);
-  // npm's own error, offline: ETARGET with a cached packument that lacks 99.0.0, ENOTCACHED with none.
-  assert.match(r.stdout + r.stderr, /npm error code (ETARGET|ENOTCACHED)/, 'npm itself ran');
+  // npm's own error, offline: ETARGET with a cached packument that lacks 99.0.0, ENOTCACHED with none. Older npm
+  // prints "npm ERR!" where newer npm prints "npm error"; CI runs Node 22 and its npm.
+  assert.match(r.stdout + r.stderr, /npm (?:error|ERR!) code (ETARGET|ENOTCACHED)/, 'npm itself ran');
   assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
 });
 // Red before the fix: a node.exe with no npm beside it (a copy here) ran an npm-cli.js that does not exist. npm.cmd finds
@@ -165,7 +166,7 @@ test('welcome.mjs yes to the update with no npm beside node.exe finds npm in an 
   };
   let home = temp(t);
   let r = await run(node, [picker, '--home', home], onlyPath(home, dirname(process.execPath)), [[/Update now\?/, 'yes\n']]);
-  assert.match(r.stdout + r.stderr, /npm error code (ETARGET|ENOTCACHED)/, 'npm ran, found through PATH');
+  assert.match(r.stdout + r.stderr, /npm (?:error|ERR!) code (ETARGET|ENOTCACHED)/, 'npm ran, found through PATH');
   assert.match(r.stdout + r.stderr, /did not finish/);
   home = temp(t);
   r = await run(node, [picker, '--home', home], onlyPath(home, dirname(node)), [[/Update now\?/, 'yes\n']]);
