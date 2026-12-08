@@ -1,14 +1,32 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 (2026-12-08)
 
-- The picker's update offer (`scripts/welcome.mjs`) starts npm without a shell. Started outside npm on
-  Windows, it ran `npm.cmd` through cmd.exe: Node printed its DEP0190 warning, and a `&` in a folder name
-  cut the command, so cmd.exe tried to run the rest of the name as a program. It now runs the
+A fix of the picker's update offer on Windows, where Hearth 0.2.0 and 0.3.0 let a yes to
+`Update now?` run an `npm.cmd` from the current folder.
+
+Bundles
+
+- Eidolon at v0.3.1 (54aee11). No behavior of the installer or of a build changes. Way 3 of
+  `skills/eidolon/docs/migrating-from-the-guard-pack.md` takes the `deny` rules of each entry of
+  `configurations`, less its `denyBefore` rules, out of the settings file at that entry's `path`;
+  it had pointed at a `deny` list that does not exist. `scripts/live-e2e.mjs --claude PATH` runs the
+  program at that path again. `references/current-platform-contract.md` records two host facts of a
+  headless run, and `hooks/README.md` says which template hooks were seen in a live session. Setup
+  stays at v0.3.0 (0230112).
+
+Fixed
+
+- The picker's update offer (`scripts/welcome.mjs`) starts npm without a shell. Started outside npm
+  on Windows, it ran `npm.cmd` through cmd.exe, with two effects. cmd.exe looks in the current
+  folder first, so a yes to `Update now?` in a folder that held its own `npm.cmd` ran that file. And
+  the arguments reached cmd.exe unescaped: Node printed its DEP0190 warning, and a `&` in a folder
+  name cut the command, so cmd.exe tried to run the rest of the name as a program. It now runs the
   `npm-cli.js` that `npm.cmd` runs, from the folder of `node.exe` or from an absolute folder on PATH
-  (a relative entry such as `.` names the current folder, and is skipped), and every argument reaches
-  npm as given; with no npm in either place it says that it cannot start, before it runs anything. Tests: `tests/update-notice.test.mjs`, each red before its change on Windows, and
-  each checks that npm itself ran.
+  (a relative entry such as `.` names the current folder, and is skipped), and every argument
+  reaches npm as given; with no npm in either place it says that it cannot start, before it runs
+  anything. Tests: `tests/update-notice.test.mjs`, each red before its change on Windows, and each
+  checks that npm itself ran.
 
 ## v0.3.0 (2026-12-07)
 

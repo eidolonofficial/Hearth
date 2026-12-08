@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pins = { eidolon: '12f1ba64f41d6df952132c976c47874fb66a6c19', setup: '0230112bab8fd2900d68c4fb087dfd7925e8cfc1' };
+const pins = { eidolon: '54aee11ff12996cf0a007b355c3545fe87253926', setup: '0230112bab8fd2900d68c4fb087dfd7925e8cfc1' };
 // The source repos' own root .gitignore stays out: npm renames .gitignore to .npmignore inside a published package, so a locked copy could never match there.
 // The last two paths are the ones Eidolon marks export-ignore (its review fixture and the tests that read it), which its own
 // installer and git archive leave out too.
