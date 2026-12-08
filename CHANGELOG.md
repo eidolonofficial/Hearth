@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.3.0 (2026-12-07)
+
+Hearth's bundle moves to Eidolon 0.3, a small plugin: the guard pack is retired, no route wires
+hooks, and every door refuses a project that an older Eidolon wired until that wiring is out.
+
+Bundles
+
+- Eidolon at v0.3.0 (d1cc6c8): the guard pack, its shell parser and the installer options
+  `--guards`, `--unwire` and `--work-type` are removed; the installer refuses a folder whose settings
+  still run the pack's hook files and prints the commands of the 0.2.0 installer that take them out
+  (`skills/eidolon/docs/migrating-from-the-guard-pack.md`). Autopilot mode and the `skill-scout`
+  agent are gone, so the roster has 16 agent files.
+- Setup at v0.3.0 (d84a769): the hook rule and the README no longer name the guard pack or
+  `--guards`, and its copy of the interview loses the autopilot questions with Eidolon's.
+
+Changed
+
+- `--guards` and `--unwire` reach the bundled installer, which refuses each by name, writes nothing
+  and prints the unwire commands. Hearth's own gate for them (`assertGuardFlags`,
+  `guardFlagsSupported`, `bundledEidolonVersion` in `scripts/install.mjs`) is removed, and the picker
+  no longer lists them among its options.
+- The README, `HEARTH-SPEC.md`, `CLAUDE.md`, the help line of `scripts/install.mjs`, the closing
+  lines of the picker, both operator starters and the `package.json` description say what a 0.3
+  install does. The README section on the example guard pack becomes "A project that Eidolon 0.1 or
+  0.2 wired", and Uninstall names the pinned `npx -y eidolon-hearth@0.2.0 . --unwire` in place of
+  `@latest`, which no longer unwires.
+- After an install the picker names the migration note at its installed path, so a person with
+  older wired projects learns the steps before an update there is refused.
+- `.claude-plugin/plugin.json` lists 16 agents (`skill-scout.md` left with Eidolon 0.3).
+- `tests/guard-flags.test.mjs` is rewritten for the refusals: both flags through both doors, and a
+  project wired by the 0.2.0 guard pack through every door, with and without `--yes`, with nothing
+  written. `tests/install.test.mjs` checks that the bundle carries the starter guard and the
+  migration note and none of the pack's hook files.
+
+Added
+
+- `docs/decisions/2026-12-07-v0.3-no-guard-flags.md`, which supersedes
+  `2026-12-01-plugin-first-no-default-hooks.md` in part.
+
 ## v0.2.0 (2026-12-01)
 
 Hearth becomes a Claude Code plugin marketplace, and its bundle moves to Eidolon 0.2: a project

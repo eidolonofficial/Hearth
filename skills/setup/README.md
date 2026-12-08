@@ -52,7 +52,7 @@ Setup picks the smallest sufficient set of installed skills: explicit user choic
 
 ## Limits
 
-Setup is an instruction skill. It installs no memory server, hook or security service. Eidolon generates the safety rules a person asks for, and its example guard pack is something you opt into.
+Setup is an instruction skill. It installs no memory server, hook or security service. Eidolon generates the safety rules a person asks for and ships no guard pack.
 
 ## Verify
 

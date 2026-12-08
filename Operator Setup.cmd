@@ -1,6 +1,6 @@
 @echo off
 title Hearth operator setup
-REM Terminal picker for the user folder or one project. Needs Node 22 or newer. Arguments such as --guards are passed on.
+REM Terminal picker for the user folder or one project. Needs Node 22 or newer. Arguments such as --yes are passed on.
 where node >nul 2>nul
 if errorlevel 1 goto missing
 for /f "usebackq delims=" %%v in (`node -p "process.versions.node.split('.')[0]"`) do set NODEMAJOR=%%v

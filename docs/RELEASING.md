@@ -256,6 +256,20 @@ Hearth v0.2.0; kept as the pattern for the next change of defaults):
 - `tests/install.test.mjs` line 19 (more than 100 files copied) and the bundle phrases on lines 30 to 31 and 36 to 39 still
   have to hold; read them against the new bundle.
 
+When Eidolon 0.3 is bundled (no guard pack; `--guards`, `--unwire` and `--work-type` refused by name; a folder that
+still runs the pack refused), these changed (done in Hearth v0.3.0):
+- `scripts/install.mjs` lost `assertGuardFlags`, `guardFlagsSupported` and `bundledEidolonVersion`. Both doors hand the two
+  flags to the bundled installer, which refuses them by name.
+- `tests/guard-flags.test.mjs` was rewritten for the refusals, with a project built from the bundled
+  `skills/eidolon/scripts/fixtures/wired/`. `tests/install.test.mjs` names the 0.3 files and checks that the pack's hook
+  files are gone.
+- The `agents` list of `.claude-plugin/plugin.json` lost `skill-scout.md`.
+- The README (the section "A project that Eidolon 0.1 or 0.2 wired" and Uninstall), the help line of `scripts/install.mjs`,
+  the closing lines of the picker, both operator starters, `HEARTH-SPEC.md`, `CLAUDE.md` and the `package.json`
+  description were read against a preview of a project install and against the refusals.
+- The refusal text links to `docs/migrating-from-the-guard-pack.md` on the `main` branch of `eidolonofficial/eidolon`.
+  The link works once that release is merged into Eidolon's `main`; ask the owner for that merge before step 10.
+
 At every re-sync:
 - `tests/merge-acceptance.test.mjs`: a project install leaves `.eidolon/backups` (lines 67 and 72) and prints
   `restart Claude Code` (line 54); its plan holds a `CLAUDE.md` block (lines 23 to 31). `drive()` answers a fixed list of
@@ -263,12 +277,12 @@ At every re-sync:
 - `tests/install.test.mjs`: the bundle files and phrases, the receipt shape (lines 52 to 54) and `planDigest` (line 62).
 - `tests/update-notice.test.mjs` and `scripts/welcome.mjs` use the bundled `checkForUpdate`.
   `tests/package.test.mjs`: the npm pack has every locked file. `tests/novice-door.test.mjs`: no skill file has a CR.
-- `tests/guard-flags.test.mjs` reads the bundled `skills/eidolon/CHANGELOG.md`: the first `## vX.Y.Z` heading decides
-  whether `--guards` and `--unwire` reach the installer.
+- `tests/guard-flags.test.mjs` builds a wired project from the bundled `skills/eidolon/scripts/fixtures/wired/` and matches
+  the bundled refusal text: the pinned 0.2.0 unwire command and the migration note.
 - Code that mirrors the bundled installer: the `dropped` list in `scripts/sync-bundles.mjs` and
   `tests/sync-refusal.test.mjs` repeat its `SKIP` names; `showPlan` in `scripts/install.mjs` prints a preview that holds
   `files`, `diff`, `text` or only a `note`, and one with none of them; `scripts/install.mjs` passes its options straight to
-  `planInstall` (a key the bundled installer does not know is ignored without a word, which is why `assertGuardFlags`
-  guards the two new ones). A plan result may carry `notes`; the picker and the CLI print them.
+  `planInstall` (a key the bundled installer does not know is ignored without a word; 0.3 still names `wireHooks`, `unwire`
+  and `workType`, only to refuse them). A plan result may carry `notes`; the picker and the CLI print them.
 - `docs/decisions/2026-10-13-two-doors.md` and `docs/decisions/2026-12-01-plugin-first-no-default-hooks.md` are records:
   supersede them with a new one, never edit them.

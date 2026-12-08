@@ -25,11 +25,13 @@ test('a host option other than Claude is ignored, never honored', t => {
   assert.ok(existsSync(join(project, '.claude/skills/setup/SKILL.md')));
   assert.equal(existsSync(join(project, '.agents')), false);
 });
-test('shipped Eidolon carries the platform contract, the pipeline references and the dispatch guard', () => {
+test('shipped Eidolon carries the platform contract, the pipeline references, the starter guard and the migration note, and no guard pack', () => {
   const base = join(root, 'skills/eidolon');
-  for (const path of ['references/current-platform-contract.md', 'references/engineering-principles.md', 'references/autopilot-guide.md', 'references/interview.md', 'references/conductor-standard.md', 'hooks/guard-dispatch.mjs', 'hooks/lanes.mjs', 'scripts/hooks-readme-check.mjs']) assert.ok(existsSync(join(base, path)), path);
-  assert.match(readFileSync(join(base, 'references/current-platform-contract.md'), 'utf8'), /Do not hardcode a point release/);
+  for (const path of ['references/current-platform-contract.md', 'references/interview.md', 'references/conductor-standard.md', 'references/hook-generation.md', 'hooks/starter-guard.mjs', 'docs/migrating-from-the-guard-pack.md']) assert.ok(existsSync(join(base, path)), path);
+  assert.match(readFileSync(join(base, 'references/current-platform-contract.md'), 'utf8'), /Find the version of the build that runs the session before relying on a tagged claim/);
   assert.equal(existsSync(join(base, 'engine')), false);
+  // Eidolon 0.3 retired the guard pack; its hook files must not come back with a re-sync.
+  for (const path of ['hooks/guard-bash.mjs', 'hooks/guard-write.mjs', 'hooks/guard-dispatch.mjs']) assert.equal(existsSync(join(base, path)), false, path);
 });
 test('shipped Setup opens with the brain dump and carries evidence-based skill selection', () => {
   const s = readFileSync(join(root, 'skills/setup/SKILL.md'), 'utf8');
