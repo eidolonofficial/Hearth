@@ -5,9 +5,9 @@
 - The picker's update offer (`scripts/welcome.mjs`) starts npm without a shell. Started outside npm on
   Windows, it ran `npm.cmd` through cmd.exe: Node printed its DEP0190 warning, and a `&` in a folder name
   cut the command, so cmd.exe tried to run the rest of the name as a program. It now runs the
-  `npm-cli.js` that `npm.cmd` runs, from the folder of `node.exe` or from a folder on PATH, and every
-  argument reaches npm as given; with no npm in either place it says that it cannot start, before it
-  runs anything. Tests: `tests/update-notice.test.mjs`, each red before its change on Windows, and
+  `npm-cli.js` that `npm.cmd` runs, from the folder of `node.exe` or from an absolute folder on PATH
+  (a relative entry such as `.` names the current folder, and is skipped), and every argument reaches
+  npm as given; with no npm in either place it says that it cannot start, before it runs anything. Tests: `tests/update-notice.test.mjs`, each red before its change on Windows, and
   each checks that npm itself ran.
 
 ## v0.3.0 (2026-12-07)

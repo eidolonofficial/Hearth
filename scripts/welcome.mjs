@@ -10,7 +10,7 @@
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { homedir } from 'node:os';
-import { join, dirname, resolve, delimiter } from 'node:path';
+import { join, dirname, resolve, delimiter, isAbsolute } from 'node:path';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -47,8 +47,9 @@ async function updated(rl, result) {
   // npm_execpath is set when npm or npx started this copy. Without it, npm on Windows is npm.cmd, which only a shell
   // starts, and the shell would read & | < > ^ in a folder name as its own syntax. So run the npm-cli.js that npm.cmd
   // runs, from the folder of node.exe or of a folder on PATH, and never a shell: each argument reaches npm as given.
+  // Only absolute folders count: a relative PATH entry such as . names the current folder, which may be a project's.
   const win = process.platform === 'win32';
-  const npmCli = process.env.npm_execpath || (win ? [dirname(process.execPath), ...(process.env.PATH || '').split(delimiter)].filter(Boolean)
+  const npmCli = process.env.npm_execpath || (win ? [dirname(process.execPath), ...(process.env.PATH || '').split(delimiter)].filter(dir => isAbsolute(dir))
     .map(dir => join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js')).find(file => existsSync(file)) : '');
   const npm = npmCli ? [process.execPath, npmCli] : win ? null : ['npm'];
   const command = process.env.HEARTH_UPDATE_COMMAND ? JSON.parse(process.env.HEARTH_UPDATE_COMMAND) : npm && [...npm, 'exec', '--yes', '--', 'eidolon-hearth@' + result.latest];

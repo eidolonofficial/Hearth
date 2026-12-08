@@ -37,9 +37,9 @@ function env(api, extra = {}) {
 }
 // input: a string written at once (the shell doors read lines when they ask), or a list of
 // [prompt regex, reply] pairs, each reply written when its prompt has appeared on stdout.
-function run(cmd, cmdArgs, e, input = '') {
+function run(cmd, cmdArgs, e, input = '', cwd) {
   return new Promise(ok => {
-    const p = spawn(cmd, cmdArgs, { env: e });
+    const p = spawn(cmd, cmdArgs, { env: e, cwd });
     let stdout = '', stderr = '';
     const script = Array.isArray(input) ? [...input] : null;
     const feed = () => {
@@ -153,7 +153,8 @@ test('welcome.mjs yes to the update with no npm_execpath starts npm without a sh
 });
 // Red before the fix: a node.exe with no npm beside it (a copy here) ran an npm-cli.js that does not exist. npm.cmd finds
 // its npm-cli.js in its own folder, so the picker looks in each folder on PATH too, and with none it says so first.
-test('welcome.mjs yes to the update with no npm beside node.exe finds npm on PATH, or says it cannot start', { skip: !windows && 'runs on Windows' }, async t => {
+// A relative entry such as . names the current folder, which may be a project's own, so only absolute folders count.
+test('welcome.mjs yes to the update with no npm beside node.exe finds npm in an absolute folder on PATH, or says it cannot start', { skip: !windows && 'runs on Windows' }, async t => {
   const api = await serve(t);
   const node = join(temp(t), 'node.exe');
   copyFileSync(process.execPath, node);
@@ -172,6 +173,13 @@ test('welcome.mjs yes to the update with no npm beside node.exe finds npm on PAT
   assert.match(r.stdout + r.stderr, /did not start \(no npm-cli\.js beside node\.exe or in a folder on PATH\)/);
   assert.match(r.stdout + r.stderr, /https:\/\/example\.invalid\/r\/v99\.0\.0/);
   assert.ok(!existsSync(join(home, '.claude', 'skills', 'eidolon')));
+  const here = temp(t);
+  mkdirSync(join(here, 'node_modules', 'npm', 'bin'), { recursive: true });
+  writeFileSync(join(here, 'node_modules', 'npm', 'bin', 'npm-cli.js'), "console.log('the npm of the current folder ran');");
+  home = temp(t);
+  r = await run(node, [picker, '--home', home], onlyPath(home, '.'), [[/Update now\?/, 'yes\n']], here);
+  assert.doesNotMatch(r.stdout + r.stderr, /the npm of the current folder ran/);
+  assert.match(r.stdout + r.stderr, /did not start/);
 });
 test('the check is off: no network, no question', async t => {
   const home = temp(t);
